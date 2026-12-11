@@ -1,0 +1,95 @@
+name: Recolher folhetos e publicar
+
+on:
+  # Segunda de manhã (folhetos novos), quarta à tarde e sexta de manhã (fim de semana). Horas em UTC.
+  schedule:
+    - cron: '30 5 * * 1'
+    - cron: '0 16 * * 3'
+    - cron: '30 5 * * 5'
+  workflow_dispatch:
+    inputs:
+      lojas:
+        description: 'Só estas lojas (ex.: aldi,lidl). Vazio = todas.'
+        required: false
+        default: ''
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  recolher:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Cache em disco do scraper (robots.txt, fichas de produto do Pingo Doce) entre corridas
+      - uses: actions/cache@v4
+        with:
+          path: scraper/.cache
+          key: scraper-cache-${{ github.run_id }}
+          restore-keys: scraper-cache-
+      - name: Recolher
+        run: |
+          if [ -n "${{ github.event.inputs.lojas }}" ]; then
+            npm run scrape -- --only "${{ github.event.inputs.lojas }}"
+          else
+            npm run scrape
+          fi
+      - name: Guardar dados no repositório
+        run: |
+          git config user.name "cesto-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/data
+          if git diff --cached --quiet; then
+            echo "Sem alterações nos dados."
+          else
+            git commit -m "Dados dos folhetos $(date -u +%Y-%m-%d)"
+            git push
+          fi
+      - name: Guardar log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: log-recolha
+          path: scraper/.logs/
+          if-no-files-found: ignore
+
+  publicar:
+    needs: recolher
+    if: always() && (needs.recolher.result == 'success' || needs.recolher.result == 'skipped')
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main # inclui o commit de dados acabado de fazer
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run test:logic
+      - name: Build
+        run: npx ng build --configuration production --base-href "/${{ github.event.repository.name }}/"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/cesto/browser
+      - id: deploy
+        uses: actions/deploy-pages@v4

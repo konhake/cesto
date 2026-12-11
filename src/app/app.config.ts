@@ -1,0 +1,24 @@
+import { ApplicationConfig, LOCALE_ID, isDevMode, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { registerLocaleData } from '@angular/common';
+import localePt from '@angular/common/locales/pt-PT';
+import { provideRouter, withHashLocation } from '@angular/router';
+import { provideServiceWorker } from '@angular/service-worker';
+import { provideIonicAngular } from '@ionic/angular';
+import { routes } from './app.routes';
+
+registerLocaleData(localePt);
+
+export const appConfig: ApplicationConfig = {
+  providers: [
+    provideBrowserGlobalErrorListeners(),
+    // hash routing: funciona no GitHub Pages e no Capacitor sem configurar o servidor
+    provideRouter(routes, withHashLocation()),
+    // modo "md" em todas as plataformas: não usa backdrop-filter (ecrãs pretos no Android WebView)
+    provideIonicAngular({ mode: 'md', animated: true }),
+    { provide: LOCALE_ID, useValue: 'pt-PT' },
+    provideServiceWorker('ngsw-worker.js', {
+      enabled: !isDevMode(),
+      registrationStrategy: 'registerWhenStable:30000',
+    }),
+  ],
+};
