@@ -60,6 +60,7 @@ Números = o que saiu de facto nesta semana (S50, 07–14/12).
 - A API interna de pesquisa do site devolve os artigos "disponíveis na loja": `https://www.lidl.pt/q/api/search?assortment=PT&locale=pt_PT&version=v2.0.0&q=*&fetchsize=100&offset=N`. Deu 308 artigos (239 alimentares), desta semana e da próxima, com preço, preço antes, % de desconto, embalagem, €/kg, preço Lidl Plus e o intervalo de datas no selo.
 - É uma API **não documentada**: pode mudar sem aviso. Plano B: o **PDF do folheto tem texto** (`pdftotext` funciona), mas o layout mistura colunas (ex.: `1.892.39` = 1,89 e 2,39). Dá para extrair por posição, com mais esforço (dificuldade 4).
 - Falta confirmar na Fase 2 se a API cobre o folheto todo (43 páginas).
+- **Fase 2 (11/12):** uma recolha de teste deu 307 ofertas (138 com preço antes, 69 com preço Lidl Plus). Depois, a API passou a responder **401** a pedidos seguidos, mesmo a 1 pedido a cada 6 s, e manteve o bloqueio durante mais de 30 min. Um pedido isolado passa. Não insisti: o scraper faz agora 1 pedido a cada 20 s e, se falhar, o Lidl fica "indisponível" até à corrida seguinte. Plano B se continuar: o PDF do folheto.
 - Exemplo: *Pepsi/7UP Refrigerante com Gás* · Emb. 1,75 L · **1,59 €** (antes 1,99 €) · 07/12–13/12.
 
 ### Continente — ✅ dificuldade 3, fragilidade 3
@@ -110,6 +111,18 @@ Serviria para o Intermarché (via folhetos.pt) e o E.Leclerc. **Estimativa minha
 - Texto corrido (nomes de produtos): ~85–90% das palavras corretas.
 - O difícil é **ligar cada preço ao produto certo** em páginas com grafismo, preços em letra grande com cêntimos em expoente e várias colunas. Espero apanhar 60–80% das ofertas, e destas 10–25% com preço ou quantidade errados (ex.: "1,99" lido como "199", cêntimos perdidos).
 - Para uma app que soma totais, isto obriga a revisão manual. Sugiro deixar para depois e, se quiseres, fazer um teste com uma página do Intermarché para medir a sério.
+
+## Estado depois da Fase 2 (11/12/2026)
+
+| Loja | Estado | Ofertas | Notas |
+|---|---|---|---|
+| Aldi | ✅ a funcionar | 224 | 85 de marca própria, 48 com preço antes |
+| Auchan | ✅ a funcionar | ~2160 | preços da loja online; 412 só com cartão |
+| Continente | ✅ a funcionar | ~2060 | página de produto por oferta (~35 min a 1 pedido/s) |
+| Pingo Doce | ✅ a funcionar | ~1665 | sem preço antes; páginas de produto em cache 30 dias |
+| Lidl | ⚠️ parcial | 0 agora (307 em teste) | API devolve 401 a pedidos seguidos (ver acima) |
+| Intermarché, El Corte Inglés | ⛔ indisponível | — | bloqueiam acessos automáticos; não contornado |
+| E.Leclerc, Minipreço, Mercadona | ❌ / ➖ | — | só imagem / site extinto / sem folhetos |
 
 ## Riscos comuns
 

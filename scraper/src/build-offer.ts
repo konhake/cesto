@@ -45,7 +45,9 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 export function buildOffer(r: RawOffer): Offer | null {
   if (!(r.price > 0) || !r.name.trim()) return null;
-  const q = r.quantity ?? parseQuantity(r.quantityText ?? null) ?? parseQuantity(r.name);
+  const parsed = r.quantity ?? parseQuantity(r.quantityText ?? null) ?? parseQuantity(r.name);
+  // menos de 2 g/ml quase sempre é um erro na fonte ("1.2 g pack"): melhor sem quantidade
+  const q = parsed && (parsed.unit === 'g' || parsed.unit === 'ml') && parsed.value < 2 ? null : parsed;
   const name = r.name.replace(/\s+/g, ' ').trim();
   let priceBefore = r.priceBefore != null && r.priceBefore > r.price + 0.001 ? round2(r.priceBefore) : null;
   let promo = r.promo ?? null;

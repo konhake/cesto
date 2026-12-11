@@ -108,8 +108,8 @@ export const pingodoce: StoreScraper = {
     const seen = new Set<string>();
     for (const it of items) {
       const info = cache[it.pid];
-      // a quantidade vem do nome interno ("... 400G", "12X100G") ou da página ("0.4 Kg | 10,48 €/Kg")
-      const q = parseQuantity(it.name) ?? parseQuantity(info?.unitText.split('|')[0]);
+      // a quantidade vem da página ("0.4 Kg | 10,48 €/Kg") ou, sem ela, do nome interno ("... 400G")
+      const q = parseQuantity(info?.unitText.split('|')[0]) ?? parseQuantity(it.name);
       const o = buildOffer({
         storeId: 'pingodoce',
         name: info?.name ?? titleCase(it.name),

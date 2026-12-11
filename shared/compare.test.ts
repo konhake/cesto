@@ -186,6 +186,22 @@ describe('itens gerais', () => {
     expect(q2.alternatives.get('A')).toHaveLength(2);
   });
 
+  it('"leite" escolhe leite e não chocolate de leite', () => {
+    const offers = [
+      offer({ storeId: 'A', name: 'Leite UHT Meio Gordo 1l', quantityValue: 1, unit: 'l', price: 0.85 }),
+      offer({ storeId: 'A', name: 'Leite Magro 1l', quantityValue: 1, unit: 'l', price: 0.82 }),
+      offer({ storeId: 'B', name: 'Leite Meio Gordo 1l', quantityValue: 1, unit: 'l', price: 0.89 }),
+      offer({ storeId: 'B', name: 'Leite Condensado 387g', quantityValue: 387, unit: 'g', price: 2.24 }),
+      offer({ storeId: 'B', name: 'Chocolate de Leite 100g', quantityValue: 100, unit: 'g', price: 0.99 }),
+      offer({ storeId: 'B', name: 'Bombons de Chocolate de Leite 200g', quantityValue: 200, unit: 'g', price: 2.49 }),
+      offer({ storeId: 'B', name: 'Bolachas de Leite 200g', quantityValue: 200, unit: 'g', price: 0.79 }),
+      offer({ storeId: 'B', name: 'Tablete Chocolate de Leite 150g', quantityValue: 150, unit: 'g', price: 1.49 }),
+    ];
+    const q = quoteItem(item('leite', { compareBy: 'unit' }), ctx(offers, ['A', 'B']));
+    expect(q.best.get('B')!.offer.name).toBe('Leite Meio Gordo 1l');
+    expect(q.alternatives.get('B')).toHaveLength(1);
+  });
+
   it('"para pizza" não conta como pizza', () => {
     const offers = [
       offer({ storeId: 'A', name: 'Farinha Nacional P/pizzas 1kg', price: 1 }),

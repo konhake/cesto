@@ -16,7 +16,7 @@ npm run scrape -- --only aldi,lidl   # só algumas (rápido)
 npm start                      # app em http://localhost:4200
 ```
 
-Cada execução de `npm run scrape` respeita o `robots.txt`, faz no máximo 1 pedido por segundo por site (o Lidl pede 1 a cada 6 s) e usa a cache em `scraper/.cache/`.
+Cada execução de `npm run scrape` respeita o `robots.txt`, faz no máximo 1 pedido por segundo por site (o Lidl, 1 a cada 20 s) e usa a cache em `scraper/.cache/`.
 A primeira recolha do **Continente** e do **Pingo Doce** demora ~30–40 min, porque cada produto tem uma página própria. As lojas correm em paralelo. No Pingo Doce, as recolhas seguintes só leem produtos novos.
 
 Outros comandos:

@@ -135,6 +135,15 @@ export function offerHeadWords(o: Offer): string[] {
   return w;
 }
 
+/**
+ * O nome começa por uma das palavras procuradas ("Leite UHT…" para "leite"),
+ * ao contrário de "Chocolate de Leite…", em que leite é só um ingrediente.
+ */
+export function startsWithQuery(q: readonly string[], o: Offer): boolean {
+  const first = textWords(o.name)[0];
+  return first != null && q.some((qt) => first.startsWith(qt));
+}
+
 /** Ofertas que correspondem a um item geral (antes do filtro de tamanho). */
 export function matchGeneral(item: ListItem, offers: readonly Offer[]): Offer[] {
   const f = item.filters ?? {};
@@ -159,12 +168,17 @@ export function matchGeneral(item: ListItem, offers: readonly Offer[]): Offer[] 
 export function sizeSanity(item: ListItem, offers: Offer[], factor = 4): Offer[] {
   if (offers.length < 3 && !item.target) return offers;
   const bases = offers.map(baseOf);
+  // A dimensão e o tamanho típicos vêm das ofertas cujo nome começa pela palavra
+  // procurada (se houver pelo menos 3): "leite" → litros, não o chocolate de leite.
+  const q = queryWords(item.name);
+  const leadIdx = offers.map((o, i) => (startsWithQuery(q, o) ? i : -1)).filter((i) => i >= 0);
+  const refBases = leadIdx.length >= 3 ? leadIdx.map((i) => bases[i]) : bases;
   const count: Record<string, number> = {};
-  for (const b of bases) if (b) count[b.base] = (count[b.base] ?? 0) + 1;
+  for (const b of refBases) if (b) count[b.base] = (count[b.base] ?? 0) + 1;
   const want = item.target ? toBase(item.target).base : null;
   const dim = want ?? Object.entries(count).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
   if (!dim) return offers;
-  const sizes = bases.filter((b) => b && b.base === dim).map((b) => b!.amount);
+  const sizes = refBases.filter((b) => b && b.base === dim).map((b) => b!.amount);
   if (sizes.length === 0) return offers;
   const ref = item.target ? toBase(item.target).amount : median(sizes);
   const max = item.filters?.maxSize ?? ref * factor;

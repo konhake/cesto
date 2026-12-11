@@ -17,7 +17,7 @@ import {
   IonToolbar,
   ToastController,
 } from '@ionic/angular';
-import { offerWords } from '../../../shared/compare';
+import { offerWords, startsWithQuery } from '../../../shared/compare';
 import { CATEGORIES, type Offer } from '../../../shared/offer';
 import { matchesWords, normalize, queryWords } from '../../../shared/text';
 import { CompareService } from '../core/compare.service';
@@ -179,7 +179,10 @@ export class DestaquesPage {
     return this.compare
       .validOffers()
       .filter((o) => matchesWords(q, offerWords(o)))
-      .sort((a, b) => (a.unitPrice ?? Infinity) - (b.unitPrice ?? Infinity) || a.price - b.price)
+      .map((o) => ({ o, lead: startsWithQuery(q, o) ? 0 : 1 }))
+      // primeiro os produtos que são mesmo o que se procura ("Leite …" antes de "Bolo de leite")
+      .sort((a, b) => a.lead - b.lead || (a.o.unitPrice ?? Infinity) - (b.o.unitPrice ?? Infinity) || a.o.price - b.o.price)
+      .map((x) => x.o)
       .slice(0, 120);
   });
 

@@ -62,9 +62,13 @@ export function parseQuantity(input: string | null | undefined): Quantity | null
   let s = strip(input);
   // "1 kg = 3.78" ou "(1 kg = 4,95)" são preços de referência, não a embalagem
   s = s.replace(new RegExp(`\\(?\\s*1\\s*(kg|l|lt|un)\\s*=\\s*${NUM}\\s*\\)?`, 'g'), ' ');
+  // calibres ("camarão 20/30") não são quantidades
+  s = s.replace(/\b\d+\s*\/\s*\d+\b/g, ' ');
+  // separador de milhares: "1.100ml" → 1100 ml
+  s = s.replace(/\b(\d{1,2})\.(\d{3})\s*(ml|g|gr)\b/g, '$1$2 $3');
 
-  // Multiplicador: "2x125g", "12 x 100 g", "pack 8 x 1 l", "6x33cl"
-  const multi = new RegExp(`(\\d+)\\s*x\\s*(${NUM})\\s*(${UNIT_RE})\\b`).exec(s);
+  // Multiplicador: "2x125g", "12 x 100 g", "pack 8 x 1 l", "6x33cl", "2 un x 275 gr"
+  const multi = new RegExp(`(\\d+)\\s*(?:un|unid|unidades)?\\s*x\\s*(${NUM})\\s*(${UNIT_RE})\\b`).exec(s);
   if (multi) {
     const count = parseInt(multi[1]!, 10);
     const q = make(num(multi[2]!), multi[3]!);
@@ -75,7 +79,7 @@ export function parseQuantity(input: string | null | undefined): Quantity | null
   if (multiAfter) {
     const q = make(num(multiAfter[1]!), multiAfter[2]!);
     const count = parseInt(multiAfter[3]!, 10);
-    if (q && count > 0 && count < 1000) return { value: round(q.value * count), unit: q.unit };
+    if (q && q.unit !== 'un' && count > 0 && count < 1000) return { value: round(q.value * count), unit: q.unit };
   }
 
   // Peso/volume explícito tem prioridade sobre contagens ("emb. 240 gr (1 un)")

@@ -9,7 +9,7 @@ export const USER_AGENT = 'Mozilla/5.0 (compatible; CestoBot/0.1; comparador de 
 const MIN_INTERVAL_MS = 1000;
 /** Alguns sites limitam mais: intervalo mínimo por domínio (ms). */
 const HOST_INTERVAL_MS: Record<string, number> = {
-  'www.lidl.pt': 6000, // a API de pesquisa recusa (401) acima de ~1 pedido a cada 5 s
+  'www.lidl.pt': 20000, // a API de pesquisa recusa (401) com pedidos seguidos; 1 pedido a cada 20 s
 };
 const ROOT = join(import.meta.dirname, '..');
 export const CACHE_DIR = join(ROOT, '.cache');

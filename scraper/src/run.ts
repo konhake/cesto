@@ -130,9 +130,12 @@ writeFileSync(indexFile, JSON.stringify(index, null, 2));
 for (const e of stores.filter((x) => x.file)) {
   const data = readJson<StoreFile>(join(DATA_DIR, e.file!));
   console.log(`\n== ${e.name}: ${e.offerCount} ofertas · ${e.status}${e.lastError ? ' · erro: ' + e.lastError : ''}`);
-  const sample = (data?.offers ?? []).filter((o) => o.priceBefore).slice(0, 5);
+  const all = data?.offers ?? [];
+  const withBefore = all.filter((o) => o.priceBefore);
+  const sample = (withBefore.length >= 5 ? withBefore : all).slice(0, 5);
   for (const o of sample) {
-    console.log(`   ${o.name}${o.brand ? ' · ' + o.brand : ''} · ${o.quantityValue ?? '?'} ${o.unit ?? ''} · ${o.price.toFixed(2)} € (antes ${o.priceBefore?.toFixed(2)}) · até ${o.validTo}`);
+    const before = o.priceBefore ? ` (antes ${o.priceBefore.toFixed(2)})` : '';
+    console.log(`   ${o.name}${o.brand ? ' · ' + o.brand : ''} · ${o.quantityValue ?? '?'} ${o.unit ?? ''} · ${o.price.toFixed(2)} €${before} · até ${o.validTo}`);
   }
 }
 const failed = results.filter((r) => r.lastError);
