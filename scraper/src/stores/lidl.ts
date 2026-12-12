@@ -1,15 +1,16 @@
 import { categorize } from '../../../shared/categories';
 import type { Offer } from '../../../shared/offer';
 import { parsePromoText } from '../../../shared/promo';
-import { normalize } from '../../../shared/text';
+import { normalize, titleCase } from '../../../shared/text';
 import { buildOffer, currentWeek, isoFromDayMonth, type StoreScraper } from '../build-offer';
-import { getJson } from '../http';
+import { getFile, getJson, getText, HttpError } from '../http';
+import { parseLidlPage, pageDates, readPdfPages, type PdfProduct } from './lidl-pdf';
 
 const API = 'https://www.lidl.pt/q/api/search?assortment=PT&locale=pt_PT&version=v2.0.0&q=*';
 const PAGE_SIZE = 100;
 
 /** Marcas próprias do Lidl (lista parcial, as mais comuns em Portugal). */
-const LIDL_BRANDS = [
+export const LIDL_BRANDS = [
   'milbona', 'pilos', 'deluxe', 'j.d. gross', 'jd gross', 'alesto', 'bellarom', 'chef select', 'freeway', 'solevita', 'cien',
   'w5', 'combino', 'italiamo', 'sondey', 'crownfield', 'vitasia', 'dulano', 'favorina', 'snack day', 'fin carre', 'perlenbacher',
   'baresa', 'kania', 'formil', 'mister choc', 'freshona', 'nixe', 'lupilu', 'parkside', 'silvercrest', 'livarno', 'esmara',
@@ -107,27 +108,138 @@ export function lidlItemToOffer(it: LidlItem, ref = new Date()): Offer | null {
   });
 }
 
+export function isLidlBrand(brand: string | null): boolean {
+  const nb = brand ? normalize(brand) : '';
+  return !!nb && LIDL_BRANDS.some((b) => nb === b || nb.startsWith(b + ' '));
+}
+
+/** Converte um produto lido do PDF numa oferta. */
+export function pdfProductToOffer(
+  p: PdfProduct,
+  ctx: { validFrom: string; validTo: string; sourceUrl: string },
+): Offer | null {
+  if (!(p.price > 0)) return null;
+  // A primeira linha em maiúsculas é a marca ("MIMOSA", "MAX&MILA'S WORLD")
+  // As primeiras linhas em maiúsculas são a marca ("OLIVEIRA / DA SERRA"), desde que sobre nome
+  const lines = [...p.nameLines];
+  const isCaps = (l: string) => /[A-Z]/.test(l) && l === l.toUpperCase();
+  const brandLines: string[] = [];
+  while (lines.length > 1 && isCaps(lines[0]!)) brandLines.push(lines.shift()!);
+  const brandRaw = brandLines.length ? brandLines.join(' ') : null;
+  const name = lines.join(' ').replace(/\s*\/\s*/g, '/').replace(/\s+/g, ' ').trim();
+  if (!name) return null;
+  const brand = brandRaw ? titleCase(brandRaw) : null;
+  const old = p.oldPrice && p.oldPrice > p.price ? p.oldPrice : null;
+  const promoText = p.labels.join(' ');
+  const promo = promoText ? parsePromoText(promoText) : null;
+  const info = p.info.join(' ; ');
+  let category = categorize(`${name} ${brand ?? ''}`);
+  // sem categoria e com sinais de artigo não alimentar (idade, tamanhos, medidas, potência…)
+  if (category === 'outros' && (/idade|tam\.|medidas|pilhas|bateria|\d\s?w\b|algod|poli[eé]ster|planta|vaso|pe[çc]as/i.test(info) || !/\d\s?(g|kg|ml|l|cl|unid)\b/i.test(info))) {
+    category = 'casa-lazer';
+  }
+  return buildOffer({
+    storeId: 'lidl',
+    name,
+    brand,
+    category,
+    isStoreBrand: isLidlBrand(brandRaw),
+    quantityText: info || null,
+    price: p.price,
+    priceBefore: old,
+    // "Com Lidl Plus": o preço grande é com cartão; o preço riscado é o normal
+    priceNoCard: p.lidlPlus ? old : null,
+    requiresLoyaltyCard: p.lidlPlus && old != null,
+    promo: promo && promo.type !== 'other' ? promo : null,
+    validFrom: ctx.validFrom,
+    validTo: ctx.validTo,
+    imageUrl: null,
+    sourceUrl: ctx.sourceUrl,
+  });
+}
+
+const FLYERS_PAGE = 'https://www.lidl.pt/c/folhetos/s10020672';
+const FLYER_API = 'https://endpoints.leaflets.schwarz/v4/flyer';
+/** Folhetos alimentares da semana (os "especiais" são sobretudo não alimentares). */
+const WANTED = /^promocoes-(semanais|fim-de-semana)-/;
+
+interface FlyerJson {
+  flyer?: { pdfUrl?: string; offerStartDate?: string; offerEndDate?: string; flyerUrlAbsolute?: string; name?: string; title?: string };
+}
+
+/** Plano B: ler os PDFs dos folhetos (semanal e fim de semana, desta semana e da próxima). */
+export async function fetchFromPdfs(log: (m: string) => void = () => {}): Promise<Offer[]> {
+  const html = await getText(FLYERS_PAGE);
+  const ids = [...new Set([...html.matchAll(/folhetos\/([a-z0-9-]+)\/ar\/0/g)].map((m) => m[1]!))].filter((id) => WANTED.test(id));
+  if (ids.length === 0) throw new Error('Lidl: nenhum folheto semanal na página de folhetos');
+  const today = new Date().toISOString().slice(0, 10);
+  const out: Offer[] = [];
+  const seen = new Set<string>();
+  for (const id of ids) {
+    try {
+      const j = await getJson<FlyerJson>(`${FLYER_API}?flyer_identifier=${id}&region_id=0&region_code=0`);
+      const f = j.flyer;
+      if (!f?.pdfUrl || !f.offerStartDate || !f.offerEndDate) continue;
+      if (f.offerEndDate < today) continue;
+      const file = await getFile(f.pdfUrl, { ext: '.pdf' });
+      const pages = await readPdfPages(file);
+      let n = 0;
+      pages.forEach((items, i) => {
+        const d = pageDates(items);
+        const validFrom = d && d.from >= f.offerStartDate! && d.from <= f.offerEndDate! ? d.from : f.offerStartDate!;
+        const validTo = d?.to && d.to >= validFrom && d.to <= f.offerEndDate! ? d.to : f.offerEndDate!;
+        const base = f.flyerUrlAbsolute?.replace(/\/ar\/0.*$/, '') ?? `https://www.lidl.pt/l/pt/folhetos/${id}`;
+        const sourceUrl = `${base}/view/flyer/page/${i + 1}?lf=HHZ`;
+        for (const p of parseLidlPage(items)) {
+          const o = pdfProductToOffer(p, { validFrom, validTo, sourceUrl });
+          if (o && !seen.has(o.id)) {
+            seen.add(o.id);
+            out.push(o);
+            n++;
+          }
+        }
+      });
+      log(`  Lidl: PDF ${id} → ${n} ofertas (${f.offerStartDate} a ${f.offerEndDate})`);
+    } catch (e) {
+      log(`  Lidl: folheto ${id} ignorado: ${(e as Error).message}`);
+    }
+  }
+  return out;
+}
+
+/** API de pesquisa do site (não documentada; recusa pedidos seguidos com 401). */
+async function fetchFromApi(): Promise<Offer[]> {
+  const out: Offer[] = [];
+  const seen = new Set<string>();
+  // A API devolve páginas de tamanho variável: avança até não vir nada ou passar o numFound
+  for (let offset = 0; offset < 3000; offset += PAGE_SIZE) {
+    const r = await getJson<LidlResponse>(`${API}&fetchsize=${PAGE_SIZE}&offset=${offset}`, { retries: 0 });
+    const items = r.items ?? [];
+    if (items.length === 0) break;
+    for (const it of items) {
+      const o = lidlItemToOffer(it);
+      if (o && !seen.has(o.id)) {
+        seen.add(o.id);
+        out.push(o);
+      }
+    }
+    if (r.numFound != null && offset + PAGE_SIZE >= r.numFound) break;
+  }
+  return out;
+}
+
 export const lidl: StoreScraper = {
   id: 'lidl',
   name: 'Lidl',
   cardName: 'Lidl Plus',
   async fetchOffers() {
-    const out: Offer[] = [];
-    const seen = new Set<string>();
-    // A API devolve páginas de tamanho variável: avança até não vir nada ou passar o numFound
-    for (let offset = 0; offset < 3000; offset += PAGE_SIZE) {
-      const r = await getJson<LidlResponse>(`${API}&fetchsize=${PAGE_SIZE}&offset=${offset}`);
-      const items = r.items ?? [];
-      if (items.length === 0) break;
-      for (const it of items) {
-        const o = lidlItemToOffer(it);
-        if (o && !seen.has(o.id)) {
-          seen.add(o.id);
-          out.push(o);
-        }
-      }
-      if (r.numFound != null && offset + PAGE_SIZE >= r.numFound) break;
+    // Primeiro a API (tem imagens); se recusar, sem insistir, os PDFs dos folhetos.
+    try {
+      return await fetchFromApi();
+    } catch (e) {
+      const why = e instanceof HttpError ? `HTTP ${e.status}` : (e as Error).message;
+      console.log(`  Lidl: API indisponível (${why}); a ler os PDFs dos folhetos`);
+      return fetchFromPdfs((m) => console.log(m));
     }
-    return out;
   },
 };

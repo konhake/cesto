@@ -60,7 +60,8 @@ Números = o que saiu de facto nesta semana (S50, 07–14/12).
 - A API interna de pesquisa do site devolve os artigos "disponíveis na loja": `https://www.lidl.pt/q/api/search?assortment=PT&locale=pt_PT&version=v2.0.0&q=*&fetchsize=100&offset=N`. Deu 308 artigos (239 alimentares), desta semana e da próxima, com preço, preço antes, % de desconto, embalagem, €/kg, preço Lidl Plus e o intervalo de datas no selo.
 - É uma API **não documentada**: pode mudar sem aviso. Plano B: o **PDF do folheto tem texto** (`pdftotext` funciona), mas o layout mistura colunas (ex.: `1.892.39` = 1,89 e 2,39). Dá para extrair por posição, com mais esforço (dificuldade 4).
 - Falta confirmar na Fase 2 se a API cobre o folheto todo (43 páginas).
-- **Fase 2 (11/12):** uma recolha de teste deu 307 ofertas (138 com preço antes, 69 com preço Lidl Plus). Depois, a API passou a responder **401** a pedidos seguidos, mesmo a 1 pedido a cada 6 s, e manteve o bloqueio durante mais de 30 min. Um pedido isolado passa. Não insisti: o scraper faz agora 1 pedido a cada 20 s e, se falhar, o Lidl fica "indisponível" até à corrida seguinte. Plano B se continuar: o PDF do folheto.
+- **Fase 2 (11/12):** uma recolha de teste deu 307 ofertas (138 com preço antes, 69 com preço Lidl Plus). Depois, a API passou a responder **401** a pedidos seguidos, mesmo a 1 pedido a cada 6 s, e manteve o bloqueio durante mais de 30 min. Um pedido isolado passa. Não insisti.
+- **Plano B implementado (12/12):** quando a API recusa, o scraper lê os **PDFs dos folhetos** (semanal e fim de semana, desta semana e da próxima). A página de folhetos do site dá os identificadores; `endpoints.leaflets.schwarz/v4/flyer` dá as datas e o `pdfUrl` (o mesmo do botão "Descarregar"). O texto é lido com posições (`pdfjs-dist`, local e gratuito, sem OCR): cada produto acaba numa linha "nº <artigo>"; o preço grande fica à direita ou por baixo. Resultado: **711 ofertas em 24 s com 9 pedidos**; 240 de 248 produtos do folheto semanal reconhecidos; 113 de 114 descontos coerentes (preço antigo × % = preço). Sem imagens. Os PDFs (~77 MB) ficam em cache 14 dias.
 - Exemplo: *Pepsi/7UP Refrigerante com Gás* · Emb. 1,75 L · **1,59 €** (antes 1,99 €) · 07/12–13/12.
 
 ### Continente — ✅ dificuldade 3, fragilidade 3
@@ -120,7 +121,7 @@ Serviria para o Intermarché (via folhetos.pt) e o E.Leclerc. **Estimativa minha
 | Auchan | ✅ a funcionar | ~2160 | preços da loja online; 412 só com cartão |
 | Continente | ✅ a funcionar | ~2060 | página de produto por oferta (~35 min a 1 pedido/s) |
 | Pingo Doce | ✅ a funcionar | ~1665 | sem preço antes; páginas de produto em cache 30 dias |
-| Lidl | ⚠️ parcial | 0 agora (307 em teste) | API devolve 401 a pedidos seguidos (ver acima) |
+| Lidl | ✅ a funcionar (PDF) | ~711 | API bloqueada (401); dados lidos dos PDFs dos folhetos, sem imagens |
 | Intermarché, El Corte Inglés | ⛔ indisponível | — | bloqueiam acessos automáticos; não contornado |
 | E.Leclerc, Minipreço, Mercadona | ❌ / ➖ | — | só imagem / site extinto / sem folhetos |
 

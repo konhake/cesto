@@ -2,7 +2,7 @@
  * HTTP "educado": robots.txt, 1 pedido/s por domínio, User-Agent identificável, cache em disco.
  */
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync, existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const USER_AGENT = 'Mozilla/5.0 (compatible; CestoBot/0.1; comparador de folhetos para uso pessoal, nao comercial)';
@@ -205,4 +205,33 @@ export async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (x:
   });
   await Promise.all(workers);
   return out;
+}
+
+/**
+ * Descarrega um ficheiro binário (ex.: PDF de folheto) para a cache em disco e devolve o caminho.
+ * Usa as mesmas regras (robots.txt, ritmo por domínio). Por omissão fica 14 dias em cache:
+ * cada folheto tem um URL próprio, por isso não muda.
+ */
+export async function getFile(url: string, opts: { ttlMs?: number; ext?: string } = {}): Promise<string> {
+  const ttl = opts.ttlMs ?? 14 * 24 * 3600_000;
+  const dir = join(CACHE_DIR, 'files');
+  mkdirSync(dir, { recursive: true });
+  const file = join(dir, createHash('sha1').update(url).digest('hex') + (opts.ext ?? ''));
+  if (existsSync(file) && Date.now() - statSync(file).mtimeMs < ttl) return file;
+  const u = new URL(url);
+  const rules = await robotsFor(u.origin);
+  if (!isAllowed(rules, u.pathname + u.search)) throw new RobotsDisallowedError(url);
+  for (let attempt = 0; ; attempt++) {
+    await waitTurn(u.host);
+    requestCount++;
+    try {
+      const r = await fetch(url, { headers: { 'User-Agent': USER_AGENT }, redirect: 'follow', signal: AbortSignal.timeout(600_000) });
+      if (!r.ok) throw new HttpError(r.status, url);
+      writeFileSync(file, Buffer.from(await r.arrayBuffer()));
+      return file;
+    } catch (e) {
+      if (attempt >= 2) throw e;
+      await new Promise((res) => setTimeout(res, 15_000 * (attempt + 1)));
+    }
+  }
 }

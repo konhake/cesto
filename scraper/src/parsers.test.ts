@@ -4,7 +4,8 @@ import { isAllowed, parseRobots } from './http';
 import { aldiCategory } from './stores/aldi';
 import { parsePromoBadge } from './stores/auchan';
 import { pickFlyers as pickContinente } from './stores/continente';
-import { parseLidlDates } from './stores/lidl';
+import { parseLidlDates, pdfProductToOffer } from './stores/lidl';
+import { pageDates, parseLidlPage, type PdfItem } from './stores/lidl-pdf';
 import { pickFlyers as pickPingoDoce } from './stores/pingodoce';
 
 describe('robots.txt', () => {
@@ -110,5 +111,54 @@ describe('buildOffer', () => {
   });
   it('rejeita preço zero', () => {
     expect(buildOffer({ storeId: 'x', name: 'x', price: 0, validFrom: 'a', validTo: 'b', sourceUrl: 'u' })).toBeNull();
+  });
+});
+
+describe('Lidl: PDF do folheto', () => {
+  const it_ = (x: number, y: number, size: number, str: string): PdfItem => ({ x, y, size, str });
+  // Página fictícia com os dois layouts: preço à direita do nº e preço por baixo do bloco
+  const page: PdfItem[] = [
+    it_(88, 28, 20, 'A partir de seg. 7/12 a dom. 13/12'),
+    // bloco 1: preço à direita, com Lidl Plus
+    it_(17, 528, 10, 'Perna de Peru'),
+    it_(17, 538, 10, 'Desossada'),
+    it_(17, 548, 8, 'Vendido ao kg'),
+    it_(17, 556, 6, 'nº5915819'),
+    it_(146, 556, 45, '5.39'),
+    it_(207, 533, 11, '5.99'),
+    it_(148, 502, 6, 'Com Lidl Plus'),
+    it_(148, 517, 17, '-10%'),
+    // bloco 2: marca + preço por baixo
+    it_(147, 264, 10, 'MARCA TESTE'),
+    it_(147, 274, 10, 'Chocolate/'),
+    it_(147, 284, 10, 'Bolachas'),
+    it_(147, 293, 8, 'Emb. 60 g'),
+    it_(147, 302, 8, '1 kg = 13.17'),
+    it_(147, 311, 6, 'nº1021050'),
+    it_(151, 330, 11, 'Promoção'),
+    it_(206, 330, 11, '0.89'),
+    it_(149, 369, 45, '0.79'),
+  ];
+
+  it('emparelha nº e preço nos dois layouts', () => {
+    const ps = parseLidlPage(page);
+    expect(ps).toHaveLength(2);
+    const peru = ps.find((p) => p.nameLines[0] === 'Perna de Peru')!;
+    expect(peru).toMatchObject({ price: 5.39, oldPrice: 5.99, discountPct: 10, lidlPlus: true, info: ['Vendido ao kg'] });
+    const choc = ps.find((p) => p.nameLines[0] === 'MARCA TESTE')!;
+    expect(choc).toMatchObject({ price: 0.79, oldPrice: 0.89, lidlPlus: false });
+  });
+
+  it('datas da página', () => {
+    expect(pageDates(page, new Date(2026, 11, 10))).toEqual({ from: '2026-12-07', to: '2026-12-13' });
+  });
+
+  it('converte em oferta (marca, Lidl Plus, quantidade)', () => {
+    const ctx = { validFrom: '2026-12-07', validTo: '2026-12-13', sourceUrl: 'https://exemplo.test' };
+    const [peru, choc] = parseLidlPage(page).sort((a, b) => b.price - a.price);
+    const o1 = pdfProductToOffer(peru!, ctx)!;
+    expect(o1).toMatchObject({ name: 'Perna de Peru Desossada', brand: null, price: 5.39, priceNoCard: 5.99, requiresLoyaltyCard: true, quantityValue: 1, unit: 'kg' });
+    const o2 = pdfProductToOffer(choc!, ctx)!;
+    expect(o2).toMatchObject({ name: 'Chocolate/Bolachas', brand: 'Marca Teste', price: 0.79, priceBefore: 0.89, requiresLoyaltyCard: false, quantityValue: 60, unit: 'g' });
   });
 });
