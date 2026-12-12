@@ -5,6 +5,7 @@ import { provideRouter, withHashLocation } from '@angular/router';
 import { provideServiceWorker } from '@angular/service-worker';
 import { provideIonicAngular } from '@ionic/angular';
 import { routes } from './app.routes';
+import { isNativeApp } from './core/data-source';
 
 registerLocaleData(localePt);
 
@@ -17,7 +18,8 @@ export const appConfig: ApplicationConfig = {
     provideIonicAngular({ mode: 'md', animated: true }),
     { provide: LOCALE_ID, useValue: 'pt-PT' },
     provideServiceWorker('ngsw-worker.js', {
-      enabled: !isDevMode(),
+      // na app Android os ficheiros já estão no telemóvel: o service worker só serve a versão web
+      enabled: !isDevMode() && !isNativeApp(),
       registrationStrategy: 'registerWhenStable:30000',
     }),
   ],

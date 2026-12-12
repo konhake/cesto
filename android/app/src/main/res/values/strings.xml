@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Cesto</string>
+    <string name="title_activity_main">Cesto</string>
+    <string name="package_name">pt.cesto.app</string>
+    <string name="custom_url_scheme">pt.cesto.app</string>
+</resources>

@@ -12,9 +12,21 @@
     <link rel="icon" type="image/png" sizes="32x32" href="favicon.png" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/icon-192x192.png" />
+    <style>
+      /* ecrã de arranque (o Angular substitui o conteúdo de app-root quando arranca) */
+      .arranque { position: fixed; inset: 0; display: grid; place-items: center; align-content: center; gap: 16px;
+        background: #f6f5f1; color: #2f6f57; font: 500 16px system-ui, sans-serif; }
+      .arranque svg { width: 72px; height: 72px; }
+      @media (prefers-color-scheme: dark) { .arranque { background: #141918; color: #7cc4a5; } }
+    </style>
   </head>
   <body>
-    <app-root></app-root>
+    <app-root>
+      <div class="arranque" role="status">
+        <svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="96" fill="#2f6f57"/><path d="M176 236 C176 150 336 150 336 236" fill="none" stroke="#fff" stroke-width="26" stroke-linecap="round"/><rect x="132" y="226" width="248" height="34" rx="17" fill="#fff"/><path d="M154 276 H358 L338 362 Q334 378 318 378 H194 Q178 378 174 362 Z" fill="#fff"/><path d="M214 296 L222 358 M256 296 V358 M298 296 L290 358" stroke="#2f6f57" stroke-width="14" stroke-linecap="round"/></svg>
+        A abrir o Cesto…
+      </div>
+    </app-root>
     <noscript>O Cesto precisa de JavaScript.</noscript>
   </body>
 </html>

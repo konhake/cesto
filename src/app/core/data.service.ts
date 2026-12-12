@@ -1,5 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
-import type { DataIndex, Offer, StoreFile, StoreIndexEntry } from '../../../shared/offer';
+import type { DataIndex, Offer, StoreIndexEntry } from '../../../shared/offer';
+import { REMOTE_DATA_URL, fetchSnapshot, isNativeApp, readSnapshot, saveSnapshot, type Snapshot } from './data-source';
 
 export type LoadState = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -11,6 +12,8 @@ export class DataService {
   readonly error = signal<string | null>(null);
   /** Lojas cujo ficheiro não carregou (rede), mesmo com o índice ok. */
   readonly failedStores = signal<string[]>([]);
+  /** De onde vieram os dados mostrados. */
+  readonly source = signal<Snapshot['source'] | null>(null);
 
   /** Lojas com dados (ok ou desatualizadas). */
   readonly storesWithData = computed<StoreIndexEntry[]>(() => (this.index()?.stores ?? []).filter((s) => s.file && this.offersByStore()[s.id]));
@@ -31,35 +34,39 @@ export class DataService {
     this.error.set(null);
     const cache: RequestCache = force ? 'reload' : 'no-cache';
     try {
-      const r = await fetch('data/index.json', { cache });
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      const idx = (await r.json()) as DataIndex;
-      const failed: string[] = [];
-      const entries = await Promise.all(
-        idx.stores
-          .filter((s) => s.file)
-          .map(async (s) => {
-            try {
-              const rs = await fetch(`data/${s.file}`, { cache });
-              if (!rs.ok) throw new Error(String(rs.status));
-              const f = (await rs.json()) as StoreFile;
-              return [s.id, f.offers] as const;
-            } catch {
-              failed.push(s.id);
-              return null;
-            }
-          }),
-      );
-      const map: Record<string, Offer[]> = {};
-      for (const e of entries) if (e) map[e[0]] = e[1];
-      this.index.set(idx);
-      this.offersByStore.set(map);
-      this.failedStores.set(failed);
+      const snap = isNativeApp() ? await this.loadNative(cache) : await fetchSnapshot('data/', cache, 'online');
+      this.index.set(snap.index);
+      this.offersByStore.set(snap.offers);
+      this.failedStores.set(snap.failed);
+      this.source.set(snap.source);
       this.state.set('ready');
     } catch (e) {
       this.error.set('Não foi possível carregar os folhetos. Verifica a ligação e tenta de novo.');
       this.state.set(this.index() ? 'ready' : 'error');
       console.warn(e);
     }
+  }
+
+  /**
+   * App Android: primeiro os dados publicados online (e guarda-os no telemóvel);
+   * sem rede, a cópia guardada ou os dados que vieram com a app, o que for mais recente.
+   */
+  private async loadNative(cache: RequestCache): Promise<Snapshot> {
+    if (REMOTE_DATA_URL) {
+      try {
+        const s = await fetchSnapshot(REMOTE_DATA_URL, cache, 'online');
+        saveSnapshot(s).catch((e) => console.warn(e));
+        return s;
+      } catch (e) {
+        console.warn(e);
+      }
+    }
+    const [saved, bundled] = await Promise.all([readSnapshot(), fetchSnapshot('data/', 'no-cache', 'incluido').catch(() => null)]);
+    const newest = [saved, bundled]
+      .filter((x): x is Snapshot => x !== null)
+      .sort((a, b) => b.index.generatedAt.localeCompare(a.index.generatedAt))[0];
+    if (!newest) throw new Error('sem dados');
+    if (REMOTE_DATA_URL) this.error.set('Sem ligação: a mostrar os últimos dados guardados no telemóvel.');
+    return newest;
   }
 }

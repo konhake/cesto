@@ -18,6 +18,7 @@ import {
   IonToolbar,
 } from '@ionic/angular';
 import type { StoreIndexEntry } from '../../../shared/offer';
+import { isNativeApp } from '../core/data-source';
 import { DataService } from '../core/data.service';
 import { ddmm, ddmmHora } from '../core/format';
 import { SettingsService, type Theme } from '../core/settings.service';
@@ -39,6 +40,8 @@ import { SettingsService, type Theme } from '../core/settings.service';
         <ion-list-header>Supermercados</ion-list-header>
         @if (data.error()) {
           <p class="note warn"><ion-icon name="cloud-offline-outline" />{{ data.error() }}</p>
+        } @else if (native && data.source() === 'incluido') {
+          <p class="note">A mostrar os dados que vieram com a app. Liga-te à internet e toca em Recarregar para os atualizar.</p>
         }
         <ion-list>
           @for (s of available(); track s.id) {
@@ -141,6 +144,7 @@ import { SettingsService, type Theme } from '../core/settings.service';
   `,
 })
 export class LojasPage {
+  protected readonly native = isNativeApp();
   protected readonly data = inject(DataService);
   protected readonly settings = inject(SettingsService);
   protected readonly ddmm = ddmm;
