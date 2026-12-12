@@ -62,9 +62,9 @@ export function parseTiles(html: string): Tile[] {
     const sales = /class="sales">\s*<span class="value" content="([\d.]+)"/.exec(t)?.[1];
     const price = sales ? parseFloat(sales) : parsePrice(gtm.price);
     if (!price || !gtm.id) continue;
-    const pvpr = /auc-price__pvpr">([^<]+)/.exec(t)?.[1];
     const strike = /strike-through[^"]*value" content="([\d.]+)"/.exec(t)?.[1];
-    const before = strike ? parseFloat(strike) : pvpr ? parsePrice(pvpr) : null;
+    // só o preço riscado conta como "antes"; o PVPR é o preço recomendado pela marca
+    const before = strike ? parseFloat(strike) : null;
     const href = /class="link" href="([^"]+)"/.exec(t)?.[1];
     const img = /<img[^>]+(?:data-src|src)="([^"]+\/images\/[^"]+)"/.exec(t)?.[1] ?? null;
     const dates = /promotion--pdp__date">\s*de\s*(\d{2})\/(\d{2})\/(\d{4})\s*a\s*(\d{2})\/(\d{2})\/(\d{4})/.exec(t);

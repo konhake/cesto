@@ -1,4 +1,4 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, input, signal } from '@angular/core';
 import type { Offer } from '../../../shared/offer';
 import { ddmm, discountPct, eur, promoLabel, qty, unitPriceLabel } from '../core/format';
 
@@ -7,20 +7,21 @@ import { ddmm, discountPct, eur, promoLabel, qty, unitPriceLabel } from '../core
   selector: 'app-offer-line',
   template: `
     @let o = offer();
-    <img class="thumb" [src]="o.imageUrl || 'icons/icon-96x96.png'" [alt]="" loading="lazy" (error)="noImg($event)" />
+    @if (o.imageUrl && !imgFailed()) {
+      <img class="thumb" [src]="o.imageUrl" alt="" loading="lazy" (error)="imgFailed.set(true)" />
+    } @else {
+      <div class="thumb thumb-none" aria-hidden="true">{{ initial() }}</div>
+    }
     <div class="txt">
       <div class="name">{{ o.name }}</div>
       <div class="meta muted small">
         @if (storeName()) {
-          <span class="strong store">{{ storeName() }}</span> ·
+          <span class="strong store">{{ storeName() }}</span>
+          @if (meta()) {
+            ·
+          }
         }
-        @if (o.brand) {
-          {{ o.brand }} ·
-        }
-        @if (q()) {
-          {{ q() }} ·
-        }
-        {{ upl() }}
+        {{ meta() }}
       </div>
       <div class="tags">
         @if (pct()) {
@@ -102,8 +103,8 @@ export class OfferLineComponent {
   protected readonly noCard = computed(() => eur(this.offer().priceNoCard));
   protected readonly until = computed(() => ddmm(this.offer().validTo));
 
-  protected noImg(ev: Event): void {
-    const img = ev.target as HTMLImageElement;
-    if (!img.src.endsWith('icon-96x96.png')) img.src = 'icons/icon-96x96.png';
-  }
+  protected readonly imgFailed = signal(false);
+  protected readonly initial = computed(() => (this.storeName() || this.offer().name).trim().charAt(0).toUpperCase());
+  /** Marca · quantidade · €/kg, só com as partes que existem. */
+  protected readonly meta = computed(() => [this.offer().brand, this.q(), this.upl()].filter((x) => !!x).join(' · '));
 }

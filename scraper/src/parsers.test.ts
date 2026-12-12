@@ -161,4 +161,10 @@ describe('Lidl: PDF do folheto', () => {
     const o2 = pdfProductToOffer(choc!, ctx)!;
     expect(o2).toMatchObject({ name: 'Chocolate/Bolachas', brand: 'Marca Teste', price: 0.79, priceBefore: 0.89, requiresLoyaltyCard: false, quantityValue: 60, unit: 'g' });
   });
+
+  it('PVPR não conta como preço antes', () => {
+    const ctx = { validFrom: '2026-12-07', validTo: '2026-12-13', sourceUrl: 'https://exemplo.test' };
+    const p = { nameLines: ['MARCA', 'Bombons'], info: ['Emb. 319 g'], price: 9.99, oldPrice: 14.99, discountPct: 33, lidlPlus: false, pvpr: true, labels: [] };
+    expect(pdfProductToOffer(p, ctx)).toMatchObject({ price: 9.99, priceBefore: null, promo: null });
+  });
 });

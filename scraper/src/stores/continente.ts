@@ -54,7 +54,8 @@ export function parseProductPage(html: string, url: string): ContinenteProduct |
   const ldPrice = parsePrice(ld.offers?.price);
   const primary = parsePrice(primaryRaw) ?? ldPrice;
   if (!primary) return null;
-  const before = parsePrice(listRaw.replace(/pvpr/i, ''));
+  // "PVPR" é o preço recomendado pela marca, não o preço anterior da loja: não conta como "antes"
+  const before = /pvpr/i.test(listRaw) ? null : parsePrice(listRaw);
   const unitText = stripTags(/ct-pdp--unit[^"]*">([\s\S]*?)<\/span>/.exec(html)?.[1] ?? '');
 
   let price = primary;

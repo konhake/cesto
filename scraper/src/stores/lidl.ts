@@ -130,6 +130,8 @@ export function pdfProductToOffer(
   if (!name) return null;
   const brand = brandRaw ? titleCase(brandRaw) : null;
   const old = p.oldPrice && p.oldPrice > p.price ? p.oldPrice : null;
+  // PVPR = preço recomendado pela marca: não é um "antes" real (mas com Lidl Plus continua a ser o preço sem cartão)
+  const before = p.pvpr ? null : old;
   const promoText = p.labels.join(' ');
   const promo = promoText ? parsePromoText(promoText) : null;
   const info = p.info.join(' ; ');
@@ -146,7 +148,7 @@ export function pdfProductToOffer(
     isStoreBrand: isLidlBrand(brandRaw),
     quantityText: info || null,
     price: p.price,
-    priceBefore: old,
+    priceBefore: before,
     // "Com Lidl Plus": o preço grande é com cartão; o preço riscado é o normal
     priceNoCard: p.lidlPlus ? old : null,
     requiresLoyaltyCard: p.lidlPlus && old != null,

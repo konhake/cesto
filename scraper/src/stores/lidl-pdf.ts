@@ -20,6 +20,8 @@ export interface PdfProduct {
   oldPrice: number | null;
   discountPct: number | null;
   lidlPlus: boolean;
+  /** O preço antigo é o PVPR (recomendado pela marca), não o preço anterior da loja. */
+  pvpr: boolean;
   labels: string[];
 }
 
@@ -78,10 +80,11 @@ function blockAbove(items: readonly PdfItem[], a: PdfItem): { nameLines: string[
 }
 
 /** Preço antigo, desconto, Lidl Plus e outros selos por cima do preço. */
-function decorations(items: readonly PdfItem[], p: PdfItem): Pick<PdfProduct, 'oldPrice' | 'discountPct' | 'lidlPlus' | 'labels'> {
+function decorations(items: readonly PdfItem[], p: PdfItem): Pick<PdfProduct, 'oldPrice' | 'discountPct' | 'lidlPlus' | 'pvpr' | 'labels'> {
   let oldPrice: number | null = null;
   let discountPct: number | null = null;
   let lidlPlus = false;
+  let pvpr = false;
   const labels: string[] = [];
   let oldDist = Infinity;
   for (const i of items) {
@@ -97,10 +100,11 @@ function decorations(items: readonly PdfItem[], p: PdfItem): Pick<PdfProduct, 'o
         oldPrice = num(s);
       }
     } else if (/lidl\s*plus/i.test(s)) lidlPlus = true;
+    else if (/^pvpr$/i.test(s)) pvpr = true;
     // só selos que descrevem uma mecânica de promoção (o resto são nomes de produtos vizinhos)
     else if (/leve|pague|gr[aá]tis|\d\s?[ªa]\s?unid|sai a|oferta/i.test(s)) labels.push(s);
   }
-  return { oldPrice, discountPct, lidlPlus, labels };
+  return { oldPrice, discountPct, lidlPlus, pvpr, labels };
 }
 
 function num(s: string): number {

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#2f6f57"/>
+  <!-- asa do cesto -->
+  <path d="M176 236 C176 150 336 150 336 236" fill="none" stroke="#fff" stroke-width="26" stroke-linecap="round"/>
+  <!-- bordo -->
+  <rect x="132" y="226" width="248" height="34" rx="17" fill="#fff"/>
+  <!-- corpo -->
+  <path d="M154 276 H358 L338 362 Q334 378 318 378 H194 Q178 378 174 362 Z" fill="#fff"/>
+  <!-- ripas -->
+  <path d="M214 296 L222 358 M256 296 V358 M298 296 L290 358" stroke="#2f6f57" stroke-width="14" stroke-linecap="round"/>
+</svg>

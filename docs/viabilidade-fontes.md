@@ -127,6 +127,8 @@ Serviria para o Intermarché (via folhetos.pt) e o E.Leclerc. **Estimativa minha
 
 ## Riscos comuns
 
+- **PVPR não é desconto.** O Continente, o Auchan e o Lidl mostram às vezes um preço riscado que é o **PVPR** (preço recomendado pela marca), não o preço anterior da loja. Desde 12/12 esse preço não conta como "antes": no Auchan, as ofertas com "antes" passaram de 1864 para 741.
+
 - APIs/estruturas internas (Lidl, iPaper, SFCC, Next.js) podem mudar sem aviso. Cada scraper deve falhar sem estragar os dados anteriores.
 - Continente e Auchan: preços da **loja online**, que podem diferir da loja física. A app já vai dizer que são preços de folheto/online.
 - Os URLs assinados do iPaper expiram em ~1 dia: obter sempre a partir da página do folheto, na mesma corrida.

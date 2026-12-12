@@ -113,6 +113,11 @@ for (const s of scrapers) {
   if (data) {
     const r = range(data.offers);
     Object.assign(e, { file: `${s.id}.json`, updatedAt: data.updatedAt, offerCount: data.offers.length, validFrom: r.from, validTo: r.to });
+    // dados gravados depois da última tentativa falhada (ex.: outra corrida em paralelo): o erro já não vale
+    if (e.lastError && e.lastAttemptAt && data.updatedAt && data.updatedAt >= e.lastAttemptAt) {
+      e.lastError = null;
+      e.lastAttemptAt = data.updatedAt;
+    }
   }
   e.status = statusOf(e, data?.offers ?? null);
   stores.push(e);
