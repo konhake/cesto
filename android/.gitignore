@@ -103,3 +103,6 @@ app/src/main/res/xml/config.xml
 # chave de assinatura do Cesto (nunca para o git; guarda uma cópia de segurança)
 cesto.keystore
 keystore.properties
+
+# configuração Firebase do Android (fica só neste PC; está dentro do APK)
+app/google-services.json
