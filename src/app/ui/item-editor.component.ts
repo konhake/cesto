@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal, OnInit } from '@angular/core';
+import { Component, computed, inject, signal, OnInit, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   IonButton,
@@ -21,10 +21,12 @@ import {
   IonToggle,
   IonToolbar,
   ModalController,
+  ToastController,
 } from '@ionic/angular';
 import { type Choice, type ListItem, offerWords } from '../../../shared/compare';
+import { AMOUNT_STEP, AMOUNT_UNITS, amountOf, applyAmount, convertAmount, formatAmount, parseAmount, unitConflict } from '../../../shared/amount';
 import { CATEGORIES, type Offer, type Unit } from '../../../shared/offer';
-import { matchesWords, queryWords } from '../../../shared/text';
+import { searchOffers } from '../../../shared/search';
 import { CompareService } from '../core/compare.service';
 import { DataService } from '../core/data.service';
 import { eur } from '../core/format';
@@ -52,28 +54,39 @@ import { OfferLineComponent } from './offer-line.component';
       <div class="wrap">
         <ion-list>
           <ion-item>
-            <ion-input label="Nome" labelPlacement="stacked" [ngModel]="d.name" (ngModelChange)="set({ name: $event })" placeholder="ex.: pizza, leite meio-gordo" />
+            <ion-input #nameInput label="Nome" labelPlacement="stacked" [ngModel]="d.name" (ngModelChange)="set({ name: $event }); nameError.set(null)"
+              placeholder="ex.: pizza, leite meio-gordo" />
           </ion-item>
-          <ion-item>
-            <ion-label>Quantidade</ion-label>
-            <div class="stepper" slot="end">
-              <ion-button fill="clear" (click)="set({ qty: Math.max(1, d.qty - 1) })" aria-label="Menos"><ion-icon slot="icon-only" name="remove-outline" /></ion-button>
-              <span class="strong" aria-live="polite">{{ d.qty }}</span>
-              <ion-button fill="clear" (click)="set({ qty: Math.min(99, d.qty + 1) })" aria-label="Mais"><ion-icon slot="icon-only" name="add-outline" /></ion-button>
-            </div>
-          </ion-item>
-          <ion-item>
-            <ion-input label="Peso/volume total (opcional)" labelPlacement="stacked" type="number" inputmode="decimal" min="0"
-              [ngModel]="d.target?.value ?? null" (ngModelChange)="setTarget($event, d.target?.unit ?? 'kg')" placeholder="ex.: 2" />
-            <ion-select slot="end" aria-label="Unidade" interface="popover" [ngModel]="d.target?.unit ?? 'kg'" (ngModelChange)="setTarget(d.target?.value ?? null, $event)">
+          @if (nameError(); as e) {
+            <p class="field-error" role="alert">{{ e }}</p>
+          }
+          <ion-item class="amount">
+            <ion-button fill="clear" slot="start" (click)="step(-1)" aria-label="Menos"><ion-icon slot="icon-only" name="remove-outline" /></ion-button>
+            <ion-input #amountInput label="Quantidade" labelPlacement="stacked" type="text" inputmode="decimal" enterkeyhint="done"
+              [ngModel]="amountText()" (ngModelChange)="amountText.set($event ?? ''); amountError.set(null)" (keyup.enter)="save()" />
+            <ion-select slot="end" aria-label="Unidade" interface="popover" [ngModel]="unit()" (ngModelChange)="setUnit($event)">
               @for (u of units; track u) {
-                <ion-select-option [value]="u">{{ u }}</ion-select-option>
+                <ion-select-option [value]="u">{{ u === 'l' ? 'L' : u }}</ion-select-option>
               }
             </ion-select>
+            <ion-button fill="clear" slot="end" (click)="step(1)" aria-label="Mais"><ion-icon slot="icon-only" name="add-outline" /></ion-button>
           </ion-item>
+          @if (amountError(); as e) {
+            <p class="field-error" role="alert">{{ e }}</p>
+          }
         </ion-list>
-        @if (d.target) {
-          <p class="muted small hint">Com peso/volume, a quantidade é ignorada e conta-se quantas embalagens são precisas.</p>
+        <p class="muted small hint">
+          @if (unit() === 'un') {
+            Em "un" contam-se embalagens ou peças.
+          } @else {
+            Peso ou volume total: o Cesto conta quantas embalagens são precisas.
+          }
+        </p>
+        @if (conflict(); as c) {
+          <p class="note warn conflict" role="alert">
+            <ion-icon name="information-circle-outline" />{{ c }}
+            <ion-button size="small" fill="outline" (click)="setMode('geral')">Mudar para “Geral”</ion-button>
+          </p>
         }
 
         <ion-segment [value]="d.mode" (ionChange)="setMode($any($event.detail.value))" class="mode">
@@ -109,11 +122,11 @@ import { OfferLineComponent } from './offer-line.component';
               </ion-select>
             </ion-item>
             <ion-item>
-              <ion-input label="Embalagem mínima (kg, l ou un)" labelPlacement="stacked" type="number" inputmode="decimal" min="0"
+              <ion-input label="Embalagem mínima (kg, l ou un)" labelPlacement="stacked" type="text" inputmode="decimal"
                 [ngModel]="d.filters?.minSize ?? null" (ngModelChange)="setFilter({ minSize: num($event) })" placeholder="sem mínimo" />
             </ion-item>
             <ion-item>
-              <ion-input label="Embalagem máxima (kg, l ou un)" labelPlacement="stacked" type="number" inputmode="decimal" min="0"
+              <ion-input label="Embalagem máxima (kg, l ou un)" labelPlacement="stacked" type="text" inputmode="decimal"
                 [ngModel]="d.filters?.maxSize ?? null" (ngModelChange)="setFilter({ maxSize: num($event) })" placeholder="automático (evita packs gigantes)" />
             </ion-item>
           </ion-list>
@@ -185,14 +198,15 @@ import { OfferLineComponent } from './offer-line.component';
           @if (!isNew) {
             <ion-button fill="clear" color="danger" (click)="remove()"><ion-icon slot="start" name="trash-outline" />Apagar</ion-button>
           }
-          <ion-button (click)="save()" [disabled]="!d.name.trim() && !d.pinned">Guardar</ion-button>
+          <ion-button (click)="save()" [disabled]="saving()">{{ saving() ? 'A guardar…' : 'Guardar' }}</ion-button>
         </div>
       </ion-toolbar>
     </ion-footer>
   `,
   styles: `
-    .stepper { display: flex; align-items: center; gap: 4px; }
-    .stepper span { min-width: 24px; text-align: center; font-size: 1.05rem; }
+    .amount ion-input { flex: 1; }
+    .amount ion-select { max-width: 76px; }
+    .conflict { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 16px 10px; }
     .mode { margin: 16px 16px 0; width: auto; }
     .hint { margin: 6px 16px 10px; }
     .reason { padding: 0 16px 10px; margin-top: -4px; }
@@ -208,34 +222,44 @@ export class ItemEditorComponent implements OnInit {
   protected readonly data = inject(DataService);
   private readonly compare = inject(CompareService);
   private readonly lists = inject(ListsService);
-  private readonly modal = inject(ModalController);
+  // não pode chamar-se `modal`: o Ionic usa esse nome nos componentes abertos num ion-modal
+  private readonly modalCtrl = inject(ModalController);
+  private readonly toast = inject(ToastController);
 
-  protected readonly Math = Math;
   protected readonly eur = eur;
-  protected readonly units: Unit[] = ['g', 'kg', 'ml', 'l', 'un'];
+  protected readonly units = AMOUNT_UNITS;
   protected readonly categories = CATEGORIES;
   protected readonly draft = signal<ListItem>({ id: '', name: '', qty: 1, mode: 'geral', compareBy: 'unit' });
   protected readonly pickQuery = signal('');
+  protected readonly amountText = signal('1');
+  protected readonly unit = signal<Unit>('un');
+  protected readonly amountError = signal<string | null>(null);
+  protected readonly nameError = signal<string | null>(null);
+  protected readonly saving = signal(false);
+  private readonly nameInput = viewChild<IonInput>('nameInput');
+  private readonly amountInput = viewChild<IonInput>('amountInput');
 
-  protected readonly quote = computed(() => this.compare.quoteFor(this.draft()));
+  /** Item com a quantidade escrita (quando válida), para a pré-visualização de preços. */
+  private readonly effective = computed<ListItem>(() => {
+    const a = parseAmount(this.amountText(), this.unit());
+    return a.ok ? { ...this.draft(), ...applyAmount(a.value, this.unit()) } : this.draft();
+  });
+  protected readonly conflict = computed(() => (this.draft().mode === 'especifico' ? unitConflict(this.draft().pinned, this.unit()) : null));
+
+  protected readonly quote = computed(() => this.compare.quoteFor(this.effective()));
   protected readonly preview = computed<Choice[]>(() =>
     [...this.quote().best.values()].sort((a, b) => a.cost.total - b.cost.total),
   );
   protected readonly proposals = computed(() => this.quote().proposals);
 
-  protected readonly pickResults = computed<Offer[]>(() => {
-    const q = queryWords(this.pickQuery());
-    if (q.length === 0) return [];
-    return this.compare
-      .validOffers()
-      .filter((o) => matchesWords(q, offerWords(o)))
-      .sort((a, b) => (a.unitPrice ?? a.price) - (b.unitPrice ?? b.price))
-      .slice(0, 40);
-  });
+  protected readonly pickResults = computed<Offer[]>(() => searchOffers(this.pickQuery(), this.compare.validOffers(), 40).offers);
 
   ngOnInit(): void {
     this.draft.set(structuredClone(this.item));
     this.pickQuery.set(this.item.name);
+    const a = amountOf(this.item);
+    this.amountText.set(formatAmount(a.value));
+    this.unit.set(a.unit);
   }
 
   protected set(patch: Partial<ListItem>): void {
@@ -251,9 +275,28 @@ export class ItemEditorComponent implements OnInit {
     if (mode === 'especifico' && !this.pickQuery()) this.pickQuery.set(this.draft().name);
   }
 
-  protected setTarget(value: unknown, unit: Unit): void {
-    const v = this.num(value);
-    this.set({ target: v && v > 0 ? { value: v, unit } : null });
+  /** Muda a unidade e converte o número quando faz sentido (500 g → 0,5 kg). */
+  protected setUnit(to: Unit): void {
+    const from = this.unit();
+    if (!to || to === from) return;
+    const a = parseAmount(this.amountText(), from);
+    if (a.ok) {
+      let v = convertAmount(a.value, from, to);
+      if (to === 'un') v = Math.max(1, Math.round(v));
+      this.amountText.set(formatAmount(v));
+    }
+    this.unit.set(to);
+    this.amountError.set(null);
+  }
+
+  protected step(dir: 1 | -1): void {
+    const u = this.unit();
+    const a = parseAmount(this.amountText(), u);
+    const cur = a.ok ? a.value : 0;
+    const s = AMOUNT_STEP[u];
+    const next = Math.max(s, Math.round((cur + dir * s) * 1000) / 1000);
+    this.amountText.set(formatAmount(u === 'un' ? Math.min(99, next) : next));
+    this.amountError.set(null);
   }
 
   protected num(v: unknown): number | null {
@@ -274,20 +317,42 @@ export class ItemEditorComponent implements OnInit {
     this.set({ ignoredEquivalents: [...(this.draft().ignoredEquivalents ?? []), id] });
   }
 
-  protected save(): void {
+  /** Guardar nunca fica calado: grava e fecha, ou mostra o que falta. */
+  protected async save(): Promise<void> {
+    if (this.saving()) return;
     const d = this.draft();
-    const final = { ...d, name: d.name.trim() || d.pinned?.name || 'Item' };
-    if (this.isNew) this.lists.addItem(final);
-    else this.lists.updateItem(d.id, final);
-    void this.modal.dismiss(final, 'save');
+    const name = d.name.trim() || d.pinned?.name || '';
+    if (!name) {
+      this.nameError.set('Escreve o nome do item.');
+      void this.nameInput()?.setFocus();
+      return;
+    }
+    const a = parseAmount(this.amountText(), this.unit());
+    if (!a.ok) {
+      this.amountError.set(a.error);
+      void this.amountInput()?.setFocus();
+      return;
+    }
+    const final: ListItem = { ...d, name, ...applyAmount(a.value, this.unit()) };
+    this.saving.set(true);
+    try {
+      if (this.isNew) this.lists.addItem(final);
+      else this.lists.updateItem(d.id, final);
+      await this.modalCtrl.dismiss(final, 'save');
+    } catch (e) {
+      console.error('Cesto: não foi possível guardar o item', e);
+      await (await this.toast.create({ message: 'Não foi possível guardar. Tenta outra vez.', duration: 3500, color: 'danger' })).present();
+    } finally {
+      this.saving.set(false);
+    }
   }
 
   protected remove(): void {
     this.lists.removeItem(this.draft().id);
-    void this.modal.dismiss(null, 'delete');
+    void this.modalCtrl.dismiss(null, 'delete');
   }
 
   protected close(): void {
-    void this.modal.dismiss(null, 'cancel');
+    void this.modalCtrl.dismiss(null, 'cancel');
   }
 }

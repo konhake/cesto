@@ -14,7 +14,7 @@ import { OfferLineComponent } from './offer-line.component';
     <ion-header>
       <ion-toolbar>
         <ion-buttons slot="start">
-          <ion-button (click)="modal.dismiss()" aria-label="Fechar"><ion-icon slot="icon-only" name="close-outline" /></ion-button>
+          <ion-button (click)="modalCtrl.dismiss()" aria-label="Fechar"><ion-icon slot="icon-only" name="close-outline" /></ion-button>
         </ion-buttons>
         <ion-title>{{ item.name }}</ion-title>
       </ion-toolbar>
@@ -49,7 +49,8 @@ import { OfferLineComponent } from './offer-line.component';
 export class AlternativesComponent {
   item!: ListItem;
   chosenStore = '';
-  protected readonly modal = inject(ModalController);
+  // não pode chamar-se `modal`: o Ionic usa esse nome nos componentes abertos num ion-modal
+  protected readonly modalCtrl = inject(ModalController);
   protected readonly data = inject(DataService);
   private readonly compare = inject(CompareService);
   protected readonly eur = eur;

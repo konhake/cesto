@@ -1,6 +1,7 @@
 import type { CategoryId, Offer, Unit } from './offer';
 import { costForQuantity, type PriceOptions, type QuantityCost, round, eur } from './promo';
 import { toBase } from './quantity';
+import { queryVariants } from './search';
 import { matchesWords, normalize, queryWords, similarity, textWords } from './text';
 
 // ---------- Lista de compras ----------
@@ -147,11 +148,13 @@ export function startsWithQuery(q: readonly string[], o: Offer): boolean {
 /** Ofertas que correspondem a um item geral (antes do filtro de tamanho). */
 export function matchGeneral(item: ListItem, offers: readonly Offer[]): Offer[] {
   const f = item.filters ?? {};
-  const q = queryWords(item.name);
+  // a pesquisa e as variantes por sinónimos ("pão de forma" ↔ "pão sandwich")
+  const variants = queryVariants(item.name);
   return offers.filter((o) => {
-    if (!matchesWords(q, offerWords(o))) return false;
+    const words = offerWords(o);
     const head = offerHeadWords(o);
-    if (!q.some((qt) => head.some((w) => w.startsWith(qt)))) return false;
+    const ok = variants.some((q) => matchesWords(q, words) && q.some((qt) => head.some((w) => w.startsWith(qt))));
+    if (!ok) return false;
     if (f.storeBrandOnly && !o.isStoreBrand) return false;
     if (f.category && o.category !== f.category) return false;
     const b = baseOf(o);

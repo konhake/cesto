@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   IonButton,
@@ -108,13 +108,19 @@ import { SettingsService, type Theme } from '../core/settings.service';
         <ion-list-header>Comparação</ion-list-header>
         <ion-list>
           <ion-item>
-            <ion-input label="Custo de ir a mais uma loja (€)" labelPlacement="stacked" type="number" inputmode="decimal" min="0" step="0.5"
+            <ion-input label="Custo de ir a mais uma loja (€)" labelPlacement="stacked" type="text" inputmode="decimal"
               [ngModel]="settings.settings().extraStoreCost" (ngModelChange)="setCost($event)" />
           </ion-item>
+          @if (costError(); as e) {
+            <p class="field-error" role="alert">{{ e }}</p>
+          }
           <ion-item>
-            <ion-input label="Embalagem máxima nos itens gerais (× a normal)" labelPlacement="stacked" type="number" inputmode="decimal" min="1.5" step="0.5"
+            <ion-input label="Embalagem máxima nos itens gerais (× a normal)" labelPlacement="stacked" type="text" inputmode="decimal"
               [ngModel]="settings.settings().sizeFactor" (ngModelChange)="setFactor($event)" helperText="Evita escolher, por exemplo, um saco de 10 kg quando o normal é 1 kg." />
           </ion-item>
+          @if (factorError(); as e) {
+            <p class="field-error" role="alert">{{ e }}</p>
+          }
         </ion-list>
 
         <ion-list-header>Aspeto</ion-list-header>
@@ -162,14 +168,28 @@ export class LojasPage {
     return s.status === 'ok' ? 'OK' : s.status === 'desatualizada' ? 'Desatualizada' : 'Indisponível';
   }
 
+  protected readonly costError = signal<string | null>(null);
+  protected readonly factorError = signal<string | null>(null);
+
+  /** Grava ao escrever; se o número não servir, diz porquê em vez de ignorar. */
   protected setCost(v: unknown): void {
-    const n = parseFloat(String(v).replace(',', '.'));
-    if (isFinite(n) && n >= 0) this.settings.update({ extraStoreCost: Math.round(n * 100) / 100 });
+    const n = Number(String(v ?? '').trim().replace(',', '.'));
+    if (String(v ?? '').trim() === '' || !isFinite(n) || n < 0) {
+      this.costError.set('Usa um número igual ou maior que 0 (ex.: 2,5).');
+      return;
+    }
+    this.costError.set(null);
+    this.settings.update({ extraStoreCost: Math.round(n * 100) / 100 });
   }
 
   protected setFactor(v: unknown): void {
-    const n = parseFloat(String(v).replace(',', '.'));
-    if (isFinite(n) && n >= 1.5) this.settings.update({ sizeFactor: n });
+    const n = Number(String(v ?? '').trim().replace(',', '.'));
+    if (String(v ?? '').trim() === '' || !isFinite(n) || n < 1.5) {
+      this.factorError.set('Usa um número a partir de 1,5.');
+      return;
+    }
+    this.factorError.set(null);
+    this.settings.update({ sizeFactor: n });
   }
 
   protected setTheme(t: Theme): void {

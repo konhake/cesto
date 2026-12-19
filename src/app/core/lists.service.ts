@@ -1,4 +1,4 @@
-import { Injectable, computed, effect, signal } from '@angular/core';
+import { Injectable, computed, signal } from '@angular/core';
 import type { ListItem, PinnedProduct } from '../../../shared/compare';
 import type { Offer, Unit } from '../../../shared/offer';
 import { parseQuantity } from '../../../shared/quantity';
@@ -85,33 +85,39 @@ export class ListsService {
   readonly active = computed(() => this.store().lists.find((l) => l.id === this.store().activeId) ?? this.store().lists[0]!);
   readonly items = computed(() => this.active().items);
 
-  constructor() {
-    effect(() => localStorage.setItem(KEY, JSON.stringify(this.store())));
+  /**
+   * Aplica uma alteração e grava-a logo. Se a gravação falhar (ex.: armazenamento cheio),
+   * a alteração não é aplicada e o erro sobe, para quem chamou o poder mostrar.
+   */
+  private commit(fn: (s: Store) => Store): void {
+    const next = fn(this.store());
+    localStorage.setItem(KEY, JSON.stringify(next));
+    this.store.set(next);
   }
 
   private patchActive(fn: (items: ListItem[]) => ListItem[]): void {
-    this.store.update((s) => ({
+    this.commit((s) => ({
       ...s,
       lists: s.lists.map((l) => (l.id === this.active().id ? { ...l, items: fn(l.items), updatedAt: new Date().toISOString() } : l)),
     }));
   }
 
   setActive(id: string): void {
-    this.store.update((s) => ({ ...s, activeId: id }));
+    this.commit((s) => ({ ...s, activeId: id }));
   }
 
   createList(name: string): void {
     const l = emptyList(name.trim() || 'Nova lista');
-    this.store.update((s) => ({ lists: [...s.lists, l], activeId: l.id }));
+    this.commit((s) => ({ lists: [...s.lists, l], activeId: l.id }));
   }
 
   renameList(id: string, name: string): void {
     if (!name.trim()) return;
-    this.store.update((s) => ({ ...s, lists: s.lists.map((l) => (l.id === id ? { ...l, name: name.trim() } : l)) }));
+    this.commit((s) => ({ ...s, lists: s.lists.map((l) => (l.id === id ? { ...l, name: name.trim() } : l)) }));
   }
 
   deleteList(id: string): void {
-    this.store.update((s) => {
+    this.commit((s) => {
       const lists = s.lists.filter((l) => l.id !== id);
       if (lists.length === 0) lists.push(emptyList('Semana'));
       return { lists, activeId: lists.some((l) => l.id === s.activeId) ? s.activeId : lists[0]!.id };
@@ -192,7 +198,7 @@ export class ListsService {
       if (data.formato !== 'cesto-lista' || !Array.isArray(data.itens)) throw new Error('formato');
       const l = emptyList(data.nome ?? 'Importada');
       l.items = data.itens.map((i) => ({ ...i, id: uid() }));
-      this.store.update((s) => ({ lists: [...s.lists, l], activeId: l.id }));
+      this.commit((s) => ({ lists: [...s.lists, l], activeId: l.id }));
       return { count: l.items.length, asNewList: true };
     }
     const lines = text.split(/\r?\n/);

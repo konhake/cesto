@@ -17,13 +17,15 @@ import {
   IonToolbar,
   ToastController,
 } from '@ionic/angular';
-import { offerWords, startsWithQuery } from '../../../shared/compare';
+import { validInWeek } from '../../../shared/compare';
 import { CATEGORIES, type Offer } from '../../../shared/offer';
-import { matchesWords, normalize, queryWords } from '../../../shared/text';
+import { searchOffers } from '../../../shared/search';
+import { normalize } from '../../../shared/text';
 import { CompareService } from '../core/compare.service';
 import { DataService } from '../core/data.service';
 import { discountPct, eur } from '../core/format';
 import { ListsService } from '../core/lists.service';
+import { SettingsService } from '../core/settings.service';
 import { OfferLineComponent } from '../ui/offer-line.component';
 
 type Sort = 'pct' | 'eur';
@@ -55,7 +57,11 @@ function productKey(o: Offer): string | null {
     <ion-content>
       <div class="wrap">
         @if (search().trim().length >= 2) {
-          <p class="muted small pad">{{ found().length }} resultados, do mais barato por kg/l/un para o mais caro.</p>
+          @if (result().didYouMean; as dym) {
+            <p class="note pad">Não encontrei “{{ search().trim() }}”. A mostrar resultados para <strong>“{{ dym }}”</strong>.</p>
+          } @else if (found().length) {
+            <p class="muted small pad">{{ found().length }} resultados: primeiro os que são mesmo o que procuras, depois do mais barato por kg/l/un.</p>
+          }
           <ion-list>
             @for (o of found(); track o.id) {
               <ion-item button detail="false" (click)="actions(o)">
@@ -65,7 +71,12 @@ function productKey(o: Offer): string | null {
               <div class="empty">
                 <ion-icon name="search-outline" />
                 <h2>Nada encontrado</h2>
-                <p>Este produto não está nos folhetos desta semana.</p>
+                <p>Não encontrei “{{ search().trim() }}” nos folhetos {{ settings.week() === 'proxima' ? 'da próxima semana' : 'desta semana' }}.</p>
+                @for (n of hiddenNotes(); track n) {
+                  <p class="muted small">{{ n }}</p>
+                }
+                <ion-button (click)="addFree()"><ion-icon slot="start" name="add-outline" />Adicionar à lista na mesma</ion-button>
+                <p class="muted small">Fica em “Sem preço nos folhetos” até aparecer num folheto.</p>
               </div>
             }
           </ion-list>
@@ -134,6 +145,7 @@ export class DestaquesPage {
   protected readonly data = inject(DataService);
   protected readonly compare = inject(CompareService);
   private readonly lists = inject(ListsService);
+  protected readonly settings = inject(SettingsService);
   private readonly sheet = inject(ActionSheetController);
   private readonly toast = inject(ToastController);
   protected readonly categories = CATEGORIES;
@@ -173,18 +185,30 @@ export class DestaquesPage {
     return list.sort((a, b) => score(b) - score(a));
   });
 
-  protected readonly found = computed<Offer[]>(() => {
-    const q = queryWords(this.search());
-    if (q.length === 0) return [];
-    return this.compare
-      .validOffers()
-      .filter((o) => matchesWords(q, offerWords(o)))
-      .map((o) => ({ o, lead: startsWithQuery(q, o) ? 0 : 1 }))
-      // primeiro os produtos que são mesmo o que se procura ("Leite …" antes de "Bolo de leite")
-      .sort((a, b) => a.lead - b.lead || (a.o.unitPrice ?? Infinity) - (b.o.unitPrice ?? Infinity) || a.o.price - b.o.price)
-      .map((x) => x.o)
-      .slice(0, 120);
+  protected readonly result = computed(() => searchOffers(this.search(), this.compare.validOffers(), 120));
+  protected readonly found = computed<Offer[]>(() => this.result().offers);
+
+  /** Sem resultados: explica se há resultados escondidos (lojas desligadas, outra semana). */
+  protected readonly hiddenNotes = computed<string[]>(() => {
+    if (this.found().length || this.search().trim().length < 2) return [];
+    const active = new Set(this.compare.storeIds());
+    const w = this.compare.week();
+    const all = searchOffers(this.search(), this.data.allOffers(), 1000).offers;
+    const notes: string[] = [];
+    const off = [...new Set(all.filter((o) => !active.has(o.storeId)).map((o) => this.data.storeName(o.storeId)))];
+    if (off.length) notes.push(`Há resultados em lojas que desligaste: ${off.join(', ')} (em Lojas).`);
+    const otherWeek = all.filter((o) => active.has(o.storeId) && !validInWeek(o, w)).length;
+    if (otherWeek) notes.push(`Há ${otherWeek} resultado${otherWeek > 1 ? 's' : ''} noutra semana: muda a semana em Comparar.`);
+    return notes;
   });
+
+  protected async addFree(): Promise<void> {
+    const name = this.search().trim();
+    if (!name) return;
+    this.lists.addItem({ name });
+    const t = await this.toast.create({ message: `“${name}” adicionado à lista, sem preço`, duration: 2500 });
+    await t.present();
+  }
 
   /** "Mais barato aqui" ou "Mais barato no Lidl: 1,29 €", quando o mesmo produto existe noutras lojas. */
   protected cheapestNote(o: Offer): string | null {

@@ -28,9 +28,11 @@ import {
   ToastController,
 } from '@ionic/angular';
 import type { ReorderEndCustomEvent } from '@ionic/angular';
-import { type ListItem, offerWords } from '../../../shared/compare';
+import { amountLabel } from '../../../shared/amount';
+import type { ListItem } from '../../../shared/compare';
 import type { Offer } from '../../../shared/offer';
-import { matchesWords, normalize, queryWords } from '../../../shared/text';
+import { searchOffers } from '../../../shared/search';
+import { normalize } from '../../../shared/text';
 import { CompareService } from '../core/compare.service';
 import { DataService } from '../core/data.service';
 import { eur } from '../core/format';
@@ -38,7 +40,7 @@ import { ListsService, parseLine } from '../core/lists.service';
 import { ItemEditorComponent } from '../ui/item-editor.component';
 
 interface Suggestion {
-  kind: 'geral' | 'oferta';
+  kind: 'geral' | 'oferta' | 'corrigir';
   label: string;
   detail: string;
   offer?: Offer;
@@ -90,7 +92,9 @@ interface Suggestion {
                   <div>{{ s.label }}</div>
                   <div class="muted small">{{ s.detail }}</div>
                 </ion-label>
-                <span class="pill" slot="end">{{ s.kind === 'geral' ? 'Geral' : 'Específico' }}</span>
+                @if (s.kind !== 'corrigir') {
+                  <span class="pill" slot="end">{{ s.kind === 'geral' ? 'Geral' : 'Específico' }}</span>
+                }
               </ion-item>
             }
           </ion-list>
@@ -115,9 +119,9 @@ interface Suggestion {
                     <ion-checkbox slot="start" [checked]="false" (ionChange)="lists.updateItem(i.id, { done: true })" [aria-label]="'Marcar ' + i.name + ' como comprado'" />
                     <ion-label class="ion-text-wrap" (click)="edit(i)" role="button" tabindex="0" (keyup.enter)="edit(i)">
                       <div class="row1">
-                        <span class="strong">{{ i.qty > 1 && !i.target ? i.qty + ' × ' : '' }}{{ i.mode === 'especifico' && i.pinned ? i.pinned.name : i.name }}</span>
-                        @if (i.target) {
-                          <span class="muted small"> · {{ i.target.value }} {{ i.target.unit }}</span>
+                        <span class="strong">{{ i.mode === 'especifico' && i.pinned ? i.pinned.name : i.name }}</span>
+                        @if (amount(i); as a) {
+                          <span class="muted small"> · {{ a }}</span>
                         }
                       </div>
                       <div class="small row2">
@@ -187,7 +191,7 @@ export class ListaPage {
   protected readonly lists = inject(ListsService);
   protected readonly data = inject(DataService);
   protected readonly compare = inject(CompareService);
-  private readonly modal = inject(ModalController);
+  private readonly modalCtrl = inject(ModalController);
   private readonly sheet = inject(ActionSheetController);
   private readonly alert = inject(AlertController);
   private readonly toast = inject(ToastController);
@@ -213,20 +217,28 @@ export class ListaPage {
     return m;
   });
 
-  /** Sugestões: o texto escrito como item geral + produtos dos folhetos (sem acentos/maiúsculas). */
+  /** Sugestões: o texto escrito como item geral + produtos dos folhetos (sem acentos/maiúsculas, com sinónimos). */
   protected readonly suggestions = computed<Suggestion[]>(() => {
     const text = this.query().trim();
     if (text.length < 2) return [];
     const parsed = parseLine(text);
     const name = parsed?.name ?? text;
-    const q = queryWords(name);
-    const matches = this.compare.validOffers().filter((o) => matchesWords(q, offerWords(o)));
-    const out: Suggestion[] = [
-      { kind: 'geral', label: `“${name}”`, detail: matches.length ? `${matches.length} produtos nos folhetos · escolhe o mais barato` : 'Ainda sem produtos com este nome' },
-    ];
+    const r = searchOffers(name, this.compare.validOffers(), 400);
+    const out: Suggestion[] = [];
+    if (r.didYouMean) {
+      out.push({ kind: 'corrigir', label: `Queres dizer “${r.didYouMean}”?`, detail: `Não encontrei “${name}” nos folhetos desta semana.` });
+    }
+    out.push({
+      kind: 'geral',
+      label: `“${name}”`,
+      detail:
+        r.offers.length && !r.didYouMean
+          ? `${r.offers.length} produtos nos folhetos · escolhe o mais barato`
+          : 'Não está nos folhetos desta semana · adiciona na mesma, fica sem preço',
+    });
+    if (r.didYouMean) return out;
     const seen = new Set<string>();
-    const sorted = [...matches].sort((a, b) => (a.unitPrice ?? a.price) - (b.unitPrice ?? b.price));
-    for (const o of sorted) {
+    for (const o of r.offers) {
       const key = normalize(o.name) + '|' + o.storeId;
       if (seen.has(key)) continue;
       seen.add(key);
@@ -236,6 +248,10 @@ export class ListaPage {
     return out;
   });
 
+  protected amount(i: ListItem): string {
+    return amountLabel(i);
+  }
+
   protected addTyped(): void {
     const p = parseLine(this.query());
     if (!p) return;
@@ -244,6 +260,12 @@ export class ListaPage {
   }
 
   protected pick(s: Suggestion): void {
+    if (s.kind === 'corrigir') {
+      const p = parseLine(this.query());
+      const fixed = s.label.replace(/^Queres dizer “|”\?$/g, '');
+      this.query.set(p && p.qty > 1 ? `${p.qty} ${fixed}` : fixed);
+      return;
+    }
     if (s.kind === 'oferta' && s.offer) {
       const p = parseLine(this.query());
       const item = this.lists.addOffer(s.offer);
@@ -256,7 +278,7 @@ export class ListaPage {
   }
 
   protected async edit(item: ListItem): Promise<void> {
-    const m = await this.modal.create({ component: ItemEditorComponent, componentProps: { item, isNew: false } });
+    const m = await this.modalCtrl.create({ component: ItemEditorComponent, componentProps: { item, isNew: false } });
     await m.present();
   }
 
@@ -310,7 +332,20 @@ export class ListaPage {
     const a = await this.alert.create({
       header: 'Mudar o nome',
       inputs: [{ name: 'name', value: l.name, attributes: { maxlength: 40 } }],
-      buttons: [{ text: 'Cancelar', role: 'cancel' }, { text: 'Guardar', handler: (v: { name: string }) => this.lists.renameList(l.id, v.name) }],
+      buttons: [
+        { text: 'Cancelar', role: 'cancel' },
+        {
+          text: 'Guardar',
+          handler: (v: { name: string }) => {
+            if (!v.name?.trim()) {
+              void this.toast.create({ message: 'Escreve um nome para a lista.', duration: 2500 }).then((t) => t.present());
+              return false;
+            }
+            this.lists.renameList(l.id, v.name);
+            return true;
+          },
+        },
+      ],
     });
     await a.present();
   }
