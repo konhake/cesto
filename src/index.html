@@ -6,27 +6,103 @@
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#2f6f57" />
+    <meta name="theme-color" content="#f6f8f7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1a221f" media="(prefers-color-scheme: dark)" />
     <meta name="description" content="Compara folhetos de supermercados e diz onde a tua lista fica mais barata." />
     <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="favicon.png" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/icon-192x192.png" />
+    <script>
+      // tema antes de pintar (o mesmo que a app vai usar): evita "flash" claro/escuro
+      (function () {
+        try {
+          var t = JSON.parse(localStorage.getItem('cesto.definicoes.v1') || '{}').theme;
+          var dark = t === 'escuro' || (t !== 'claro' && matchMedia('(prefers-color-scheme: dark)').matches);
+          if (dark) document.documentElement.classList.add('ion-palette-dark');
+        } catch (e) {}
+      })();
+    </script>
     <style>
-      /* ecrã de arranque (o Angular substitui o conteúdo de app-root quando arranca) */
-      .arranque { position: fixed; inset: 0; display: grid; place-items: center; align-content: center; gap: 16px;
-        background: #f6f5f1; color: #2f6f57; font: 500 16px system-ui, sans-serif; }
-      .arranque svg { width: 72px; height: 72px; }
-      @media (prefers-color-scheme: dark) { .arranque { background: #141918; color: #7cc4a5; } }
+      /* Ecrã de loading: só transform/opacity; sem blur nem will-change. */
+      html, body { background: #eef1ed; }
+      html.ion-palette-dark, html.ion-palette-dark body { background: #0e1311; }
+      .arranque { position: fixed; inset: 0; z-index: 100000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+        color: #1f2421; font: 500 16px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        background:
+          radial-gradient(120% 60% at 0% 0%, rgba(150, 212, 186, 0.55), transparent 60%),
+          radial-gradient(90% 55% at 100% 35%, rgba(168, 190, 214, 0.45), transparent 60%),
+          radial-gradient(100% 50% at 40% 100%, rgba(236, 226, 200, 0.6), transparent 65%), #eef1ed;
+        transition: opacity 350ms ease-out, transform 350ms ease-out; }
+      html.ion-palette-dark .arranque { color: #e7ece9;
+        background:
+          radial-gradient(120% 60% at 0% 0%, rgba(38, 96, 74, 0.5), transparent 60%),
+          radial-gradient(90% 55% at 100% 35%, rgba(40, 62, 90, 0.45), transparent 60%),
+          radial-gradient(100% 50% at 40% 100%, rgba(52, 46, 30, 0.45), transparent 65%), #0e1311; }
+      .arranque.sair { opacity: 0; transform: scale(1.02); pointer-events: none; }
+      .arranque .logo { width: 88px; height: 88px; animation: arr-respira 1.6s ease-in-out infinite alternate; }
+      .arranque .logo svg { width: 100%; height: 100%; display: block; }
+      .arranque .nome { font-size: 1.6rem; font-weight: 700; letter-spacing: 0.01em; }
+      .arranque .pontos { display: flex; gap: 7px; height: 12px; align-items: center; }
+      .arranque .pontos i { width: 8px; height: 8px; border-radius: 50%; background: #2f6f57; animation: arr-ponto 1s ease-in-out infinite; }
+      html.ion-palette-dark .arranque .pontos i { background: #7cc4a5; }
+      .arranque .pontos i:nth-child(2) { animation-delay: 0.15s; }
+      .arranque .pontos i:nth-child(3) { animation-delay: 0.3s; }
+      .arranque .frase { margin: 0; min-height: 1.4em; font-size: 0.95rem; color: #4f5954; transition: opacity 300ms ease-out; }
+      html.ion-palette-dark .arranque .frase { color: #b3beb8; }
+      @keyframes arr-respira { from { transform: scale(1); } to { transform: scale(1.06); } }
+      @keyframes arr-ponto { 0%, 100% { opacity: 0.3; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-4px); } }
+      @media (prefers-reduced-motion: reduce) {
+        .arranque .logo, .arranque .pontos i { animation: none; }
+        .arranque .pontos i { opacity: 0.6; }
+        .arranque.sair { transform: none; }
+      }
     </style>
   </head>
   <body>
-    <app-root>
-      <div class="arranque" role="status">
-        <svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="96" fill="#2f6f57"/><path d="M176 236 C176 150 336 150 336 236" fill="none" stroke="#fff" stroke-width="26" stroke-linecap="round"/><rect x="132" y="226" width="248" height="34" rx="17" fill="#fff"/><path d="M154 276 H358 L338 362 Q334 378 318 378 H194 Q178 378 174 362 Z" fill="#fff"/><path d="M214 296 L222 358 M256 296 V358 M298 296 L290 358" stroke="#2f6f57" stroke-width="14" stroke-linecap="round"/></svg>
-        A abrir o Cesto…
+    <div id="arranque" class="arranque" role="status" aria-live="polite">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#2f6f57"/><path d="M176 236 C176 150 336 150 336 236" fill="none" stroke="#fff" stroke-width="26" stroke-linecap="round"/><rect x="132" y="226" width="248" height="34" rx="17" fill="#fff"/><path d="M154 276 H358 L338 362 Q334 378 318 378 H194 Q178 378 174 362 Z" fill="#fff"/><path d="M214 296 L222 358 M256 296 V358 M298 296 L290 358" stroke="#2f6f57" stroke-width="14" stroke-linecap="round"/></svg>
       </div>
-    </app-root>
+      <div class="nome">Cesto</div>
+      <div class="pontos" aria-hidden="true"><i></i><i></i><i></i></div>
+      <p class="frase">A preparar as ofertas…</p>
+    </div>
+    <app-root></app-root>
     <noscript>O Cesto precisa de JavaScript.</noscript>
+    <script>
+      // Sai quando a app avisa (window.cestoPronto) — no mínimo 600 ms, no máximo 8 s.
+      (function () {
+        var el = document.getElementById('arranque');
+        var frase = el.querySelector('.frase');
+        var frases = ['A preparar as ofertas…', 'A comparar preços…', 'Quase pronto'];
+        var t0 = Date.now(), i = 0, done = false;
+        var rodar = setInterval(function () {
+          if (i >= frases.length - 1) return clearInterval(rodar);
+          frase.style.opacity = '0';
+          setTimeout(function () { i++; frase.textContent = frases[i]; frase.style.opacity = '1'; }, 300);
+        }, 1500);
+        function esconderNativo() {
+          try { var p = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SplashScreen; if (p) p.hide({ fadeOutDuration: 200 }); } catch (e) {}
+        }
+        // o loading já está pintado: o splash nativo pode sair (mesma cor de fundo, sem flash)
+        requestAnimationFrame(function () { requestAnimationFrame(esconderNativo); });
+        window.cestoPronto = function () {
+          if (done) return;
+          done = true;
+          clearInterval(rodar);
+          setTimeout(function () {
+            el.classList.add('sair');
+            setTimeout(function () { el.remove(); }, 400);
+          }, Math.max(0, 600 - (Date.now() - t0)));
+        };
+        setTimeout(function () {
+          if (done) return;
+          window.cestoArranqueExpirou = true;
+          window.dispatchEvent(new Event('cesto-arranque-expirou'));
+          window.cestoPronto();
+        }, 8000);
+      })();
+    </script>
   </body>
 </html>

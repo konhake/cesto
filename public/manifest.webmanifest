@@ -56,6 +56,6 @@
   ],
   "lang": "pt-PT",
   "description": "Compara folhetos de supermercados e diz onde a tua lista fica mais barata.",
-  "theme_color": "#2f6f57",
-  "background_color": "#f6f5f1"
+  "theme_color": "#f6f8f7",
+  "background_color": "#eef1ed"
 }

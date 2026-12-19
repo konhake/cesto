@@ -33,6 +33,25 @@
   --cesto-warn-bg: #fff6e0;
   --cesto-warn-text: #6b4a00;
   --cesto-good: #2f6f57;
+
+  /* ---- Tokens "vidro" (sem blur: só rgba, gradientes estáticos, 1 sombra curta) ---- */
+  --cesto-page-bg:
+    radial-gradient(120% 60% at 0% 0%, rgba(150, 212, 186, 0.55), transparent 60%),
+    radial-gradient(90% 55% at 100% 35%, rgba(168, 190, 214, 0.45), transparent 60%),
+    radial-gradient(100% 50% at 40% 100%, rgba(236, 226, 200, 0.6), transparent 65%),
+    #eef1ed;
+  --glass-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.64));
+  --glass-bar-bg: linear-gradient(180deg, rgba(250, 252, 251, 0.94), rgba(244, 248, 246, 0.9));
+  --glass-chip-bg: rgba(255, 255, 255, 0.6);
+  --glass-border: rgba(255, 255, 255, 0.85);
+  --glass-edge: rgba(40, 70, 60, 0.1);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --glass-shadow: 0 6px 18px rgba(30, 50, 42, 0.1);
+  --glass-radius: 22px;
+  --glass-sep: rgba(40, 70, 60, 0.08);
+  --glass-accent-soft: rgba(47, 111, 87, 0.14);
+  /* barra fixa por cima de conteúdo que passa por baixo: quase opaca (legibilidade primeiro) */
+  --glass-sticky-bg: linear-gradient(135deg, rgba(252, 253, 252, 0.985), rgba(244, 248, 246, 0.975));
 }
 
 :root.ion-palette-dark {
@@ -65,6 +84,22 @@
   --cesto-warn-bg: #2d2610;
   --cesto-warn-text: #f0d38a;
   --cesto-good: #7cc4a5;
+
+  --cesto-page-bg:
+    radial-gradient(120% 60% at 0% 0%, rgba(38, 96, 74, 0.5), transparent 60%),
+    radial-gradient(90% 55% at 100% 35%, rgba(40, 62, 90, 0.45), transparent 60%),
+    radial-gradient(100% 50% at 40% 100%, rgba(52, 46, 30, 0.45), transparent 65%),
+    #0e1311;
+  --glass-bg: linear-gradient(135deg, rgba(40, 52, 47, 0.8), rgba(24, 32, 29, 0.7));
+  --glass-bar-bg: linear-gradient(180deg, rgba(26, 34, 31, 0.95), rgba(20, 27, 24, 0.92));
+  --glass-chip-bg: rgba(40, 52, 47, 0.6);
+  --glass-border: rgba(255, 255, 255, 0.1);
+  --glass-edge: rgba(255, 255, 255, 0.06);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --glass-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  --glass-sep: rgba(255, 255, 255, 0.07);
+  --glass-accent-soft: rgba(124, 196, 165, 0.16);
+  --glass-sticky-bg: linear-gradient(135deg, rgba(33, 43, 39, 0.985), rgba(23, 30, 27, 0.975));
 }
 
 /* Proteção: nenhum componente usa desfoque por trás. */
@@ -79,15 +114,100 @@ ion-backdrop {
   -webkit-backdrop-filter: none !important;
 }
 
+/* ---- Vidro: fundo de página, barras, cartões, chips ---- */
+.ion-page {
+  background: var(--cesto-page-bg);
+}
+ion-content {
+  --background: transparent;
+}
+ion-header {
+  box-shadow: none !important;
+}
+ion-header ion-toolbar,
+.glass-bar {
+  --background: var(--glass-bar-bg);
+  --border-width: 0;
+  background: var(--glass-bar-bg);
+  border-bottom: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-highlight);
+}
 ion-toolbar {
   --border-width: 0;
 }
 ion-tab-bar {
-  border-top: 1px solid var(--cesto-line);
+  --background: var(--glass-bar-bg);
   --border: 0;
+  border-top: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-highlight);
 }
 ion-tab-button {
   min-height: 56px;
+  --color-selected: var(--ion-text-color);
+}
+/* item ativo: "pílula" translúcida atrás do ícone */
+ion-tab-button ion-icon {
+  box-sizing: content-box !important;
+  padding: 3px 18px;
+  border-radius: 999px;
+  transition: background-color 160ms ease-out;
+}
+ion-tab-button.tab-selected ion-icon {
+  background: var(--glass-accent-soft);
+  color: var(--ion-color-primary);
+}
+ion-tab-button.tab-selected ion-label {
+  font-weight: 700;
+}
+
+.glass-card {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  box-shadow: var(--glass-highlight), var(--glass-shadow);
+  outline: 1px solid var(--glass-edge);
+  outline-offset: -1px;
+}
+.glass-card ion-list,
+.glass-card ion-item,
+.glass-card ion-item-options,
+.glass-card ion-list-header {
+  --background: transparent;
+  background: transparent;
+}
+.glass-card ion-item {
+  --border-color: var(--glass-sep);
+}
+ion-item-sliding {
+  background: transparent;
+}
+.glass-chip,
+ion-chip {
+  --background: var(--glass-chip-bg);
+  background: var(--glass-chip-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight);
+  outline: 1px solid var(--glass-edge);
+  outline-offset: -1px;
+  border-radius: 999px;
+  min-height: 36px;
+}
+ion-chip:not(.chip-outline) {
+  --background: var(--glass-accent-soft);
+  background: var(--glass-accent-soft);
+  font-weight: 600;
+}
+/* barra fixa por cima da lista: mais opaca, para ler bem o que passa por baixo */
+.glass-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--glass-sticky-bg);
+}
+ion-searchbar {
+  --background: var(--glass-chip-bg);
+  --box-shadow: var(--glass-highlight);
+  --border-radius: 16px;
 }
 
 .wrap {
@@ -261,6 +381,38 @@ ion-searchbar.wide {
 .sk-line { height: 14px; margin: 10px 16px; }
 .sk-card { height: 72px; margin: 10px 12px; border-radius: 14px; }
 
+/* Carregamento curto dentro da app: 3 pontinhos (só opacity/transform) */
+.dots {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+}
+.dots i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ion-color-primary);
+  animation: cesto-dot 1s ease-in-out infinite;
+}
+.dots i:nth-child(2) { animation-delay: 0.15s; }
+.dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes cesto-dot {
+  0%, 100% { opacity: 0.3; transform: translateY(0); }
+  50% { opacity: 1; transform: translateY(-4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dots i { animation: none; opacity: 0.7; }
+  ion-tab-button ion-icon { transition: none; }
+}
+
 /* Botões em minúsculas normais: tom calmo. */
 ion-button { text-transform: none; letter-spacing: normal; }
 ion-segment-button { text-transform: none; letter-spacing: normal; }
+
+/* listas de definições (Conta, Família) em cartão de vidro */
+.glass-list {
+  margin: 4px 16px 12px;
+  padding: 4px 0;
+  overflow: hidden;
+}

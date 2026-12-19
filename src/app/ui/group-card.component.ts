@@ -71,7 +71,7 @@ import { ddmm, eur, promoLabel, qty } from '../core/format';
   `,
   styles: `
     :host { display: block; }
-    .card { display: flex; flex-direction: column; gap: 8px; height: 100%; box-sizing: border-box; padding: 14px; border-radius: 18px; background: var(--ion-item-background); border: 1px solid var(--cesto-line); }
+    .card { display: flex; flex-direction: column; gap: 8px; height: 100%; box-sizing: border-box; padding: 14px; border-radius: var(--glass-radius); background: var(--glass-bg); border: 1px solid var(--glass-border); box-shadow: var(--glass-highlight), var(--glass-shadow); outline: 1px solid var(--glass-edge); outline-offset: -1px; }
     .head { display: flex; gap: 12px; align-items: flex-start; }
     .ttl { flex: 1; min-width: 0; }
     .name { margin: 0; font-size: 1rem; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -81,9 +81,9 @@ import { ddmm, eur, promoLabel, qty } from '../core/format';
     .best { color: var(--cesto-good); font-weight: 700; }
     .tags { display: flex; flex-wrap: wrap; gap: 4px; }
     .tags:empty { display: none; }
-    .tag { font-size: 0.85rem; padding: 2px 8px; border-radius: 999px; background: var(--cesto-soft); color: var(--ion-text-color); }
+    .tag { font-size: 0.85rem; padding: 2px 8px; border-radius: 999px; background: var(--glass-sep); color: var(--ion-text-color); }
     .others { list-style: none; margin: 0; padding: 0; font-size: 0.85rem; }
-    .others li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-top: 1px solid var(--cesto-line); }
+    .others li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-top: 1px solid var(--glass-sep); }
     .diff { color: var(--cesto-muted); }
     .foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: auto; flex-wrap: wrap; }
     .link { all: unset; cursor: pointer; font-size: 0.85rem; color: var(--ion-color-primary); text-decoration: underline; min-height: 44px; display: inline-flex; align-items: center; }

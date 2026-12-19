@@ -1,4 +1,5 @@
-import { Component, effect, inject, untracked } from '@angular/core';
+import { Component, afterNextRender, effect, inject, untracked } from '@angular/core';
+import { SplashScreen } from '@capacitor/splash-screen';
 import { AlertController, IonApp, IonRouterOutlet, ToastController } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
@@ -39,6 +40,8 @@ import {
   warningOutline,
   archiveOutline,
   calendarOutline,
+  chevronDownOutline,
+  helpOutline,
   contrastOutline,
   ticketOutline,
   fileTrayFullOutline,
@@ -70,7 +73,7 @@ import { SettingsService } from './core/settings.service';
 export class App {
   constructor() {
     addIcons({
-      calendarOutline, ticketOutline, contrastOutline, archiveOutline, fileTrayFullOutline, trendingDownOutline, nutritionOutline, restaurantOutline, fishOutline, pizzaOutline, eggOutline, cafeOutline, wineOutline, snowOutline, sparklesOutline, pricetagsOutline, chevronBackOutline, arrowBackOutline,
+      chevronDownOutline, helpOutline, calendarOutline, ticketOutline, contrastOutline, archiveOutline, fileTrayFullOutline, trendingDownOutline, nutritionOutline, restaurantOutline, fishOutline, pizzaOutline, eggOutline, cafeOutline, wineOutline, snowOutline, sparklesOutline, pricetagsOutline, chevronBackOutline, arrowBackOutline,
       addOutline, alertCircleOutline, arrowUndoOutline, basketOutline, cardOutline, checkmarkCircle, checkmarkOutline,
       chevronForwardOutline, closeOutline, cloudDownloadOutline, cloudOfflineOutline, createOutline, documentTextOutline,
       ellipsisVertical, gitCompareOutline, informationCircleOutline, listOutline, pricetagOutline, refreshOutline, removeOutline,
@@ -78,7 +81,8 @@ export class App {
       copyOutline, helpCircleOutline, keyOutline, logoGoogle, peopleOutline, personAddOutline, personCircleOutline, walletOutline,
     });
     inject(SettingsService); // aplica o tema
-    void inject(DataService).load();
+    const data = inject(DataService);
+    void data.load();
 
     const lists = inject(ListsService);
     const family = inject(FamilyService);
@@ -87,6 +91,22 @@ export class App {
     const alert = inject(AlertController);
     const say = (message: string, color?: string, duration = 3000) =>
       void toast.create({ message, duration, color, position: 'top' }).then((t) => t.present());
+
+    // ---- arranque: o ecrã de loading (index.html) sai quando há sessão resolvida + índice das ofertas ----
+    // o splash nativo sai logo que a app está pintada (o loading web, com a mesma cor, fica por baixo)
+    afterNextRender(() => void SplashScreen.hide({ fadeOutDuration: 200 }).catch(() => undefined));
+    const w = window as Window & { cestoPronto?: () => void; cestoArranqueExpirou?: boolean };
+    effect(() => {
+      const st = data.state();
+      if (auth.ready() && (st === 'ready' || st === 'error')) untracked(() => w.cestoPronto?.());
+    });
+    // ao fim de 8 s o loading sai sozinho; se ainda faltar algo, aviso discreto
+    const late = () => {
+      if (!auth.ready() || data.state() === 'loading') say('Ainda a carregar os folhetos. Aparecem quando chegarem.', undefined, 4000);
+      else if (data.state() === 'error') say('Não deu para carregar os folhetos. Mostramos o que houver.', 'warning', 4500);
+    };
+    if (w.cestoArranqueExpirou) late();
+    else window.addEventListener('cesto-arranque-expirou', late, { once: true });
 
     // erros de gravação: nunca em silêncio
     effect(() => {

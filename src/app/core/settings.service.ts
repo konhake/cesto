@@ -55,7 +55,8 @@ export class SettingsService {
       const t = this.settings().theme;
       const dark = t === 'escuro' || (t === 'sistema' && media.matches);
       document.documentElement.classList.toggle('ion-palette-dark', dark);
-      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#16201c' : '#2f6f57');
+      // barra do sistema da mesma cor que a barra de topo (vidro)
+      document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', dark ? '#1a221f' : '#f6f8f7'));
     };
     media.addEventListener('change', apply);
     effect(apply);

@@ -125,7 +125,8 @@ for (const c of combos) {
   }
   await page.waitForTimeout(400);
   const cesto = await page.locator('app-cesto ion-content').innerText();
-  check(/Total: .*€/.test(cesto) && /em \d lojas?/.test(cesto), `${tag} resumo "Total: X em N lojas"`);
+  const total = await page.locator('app-cesto .summary .total').innerText();
+  check(/€/.test(total) && /em \d lojas?/.test(cesto), `${tag} resumo com o total em grande e "em N lojas" (${total})`);
   check((await page.locator('app-cesto .store-head').count()) >= 2, `${tag} itens agrupados por supermercado`);
   check(cesto.includes('Sem preço nos folhetos') && cesto.includes('trufas brancas') && cesto.includes('fora do total'), `${tag} item sem preço fica fora do total, com aviso`);
   check(added.every((n) => cesto.includes(n.slice(0, 12))), `${tag} os ${added.length} cartões estão no cesto`);

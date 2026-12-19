@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import {
@@ -17,16 +18,14 @@ import {
   IonItemSliding,
   IonLabel,
   IonList,
-  IonListHeader,
   IonSelect,
   IonSelectOption,
-  IonSpinner,
   IonTitle,
   IonToolbar,
   ModalController,
   ToastController,
 } from '@ionic/angular';
-import { AMOUNT_STEP, amountLabel, amountOf, applyAmount } from '../../../shared/amount';
+import { AMOUNT_STEP, amountOf, applyAmount, formatAmount } from '../../../shared/amount';
 import { type BasketOption, basketOptions, basketPlan, basketSummary, bestOptionId, storeAssignments } from '../../../shared/basket';
 import type { AssignedLine, ListItem } from '../../../shared/compare';
 import type { Offer } from '../../../shared/offer';
@@ -46,7 +45,7 @@ import { ItemEditorComponent } from '../ui/item-editor.component';
   selector: 'app-cesto',
   imports: [
     FormsModule, IonHeader, IonToolbar, IonTitle, IonButtons, IonButton, IonIcon, IonContent, IonList, IonItem, IonLabel,
-    IonCheckbox, IonItemSliding, IonItemOptions, IonItemOption, IonInput, IonListHeader, IonSelect, IonSelectOption, IonSpinner,
+    IonCheckbox, IonItemSliding, IonItemOptions, IonItemOption, IonInput, IonSelect, IonSelectOption, NgTemplateOutlet,
   ],
   template: `
     <ion-header>
@@ -63,6 +62,13 @@ import { ItemEditorComponent } from '../ui/item-editor.component';
           }
         </ion-title>
         <ion-buttons slot="end">
+          @if (sharedWith().length) {
+            <span class="avatars" role="img" [attr.aria-label]="'Partilhada com ' + sharedNames()">
+              @for (m of sharedWith(); track m.uid) {
+                <span class="av">{{ m.initials }}</span>
+              }
+            </span>
+          }
           <ion-button (click)="menu()" aria-label="Opções do cesto"><ion-icon slot="icon-only" name="ellipsis-vertical" /></ion-button>
         </ion-buttons>
       </ion-toolbar>
@@ -71,7 +77,12 @@ import { ItemEditorComponent } from '../ui/item-editor.component';
     <ion-content>
       <div class="wrap">
         @if (!lists.loaded()) {
-          <div class="empty"><ion-spinner /><p>A abrir o teu cesto…</p></div>
+          <div class="sk" role="status" aria-label="A abrir o teu cesto">
+            <span class="skeleton sk-sum"></span>
+            <span class="skeleton sk-add"></span>
+            <span class="skeleton sk-store"></span>
+            <span class="skeleton sk-store short"></span>
+          </div>
         } @else if (!lists.active().id) {
           <div class="empty">
             <ion-icon name="basket-outline" />
@@ -83,9 +94,43 @@ import { ItemEditorComponent } from '../ui/item-editor.component';
             <p class="shared-note"><ion-icon name="people-outline" aria-hidden="true" />Partilhada com a família</p>
           }
 
-          <div class="add">
+          @if (lists.items().length) {
+            <section class="summary glass-card glass-sticky" aria-live="polite">
+              <div class="sum-top">
+                <div class="sum-main">
+                  @if (basket().covered > 0) {
+                    <div class="total" aria-label="Total">{{ eur(summary().total) }}</div>
+                    <div class="meta">
+                      em {{ summary().storeCount }} {{ summary().storeCount === 1 ? 'loja' : 'lojas' }}
+                      @if (summary().savingsVsWorst; as s) {
+                        · <span class="good">poupas {{ eur(s) }}</span>
+                      }
+                    </div>
+                  } @else {
+                    <div class="total none">Sem preços</div>
+                    <div class="meta">Nenhum artigo está nos folhetos desta semana.</div>
+                  }
+                </div>
+                @if (options().length > 1) {
+                  <ion-button size="small" fill="outline" class="alt" (click)="alternatives()">Ver alternativas</ion-button>
+                }
+              </div>
+              <div class="prog" role="progressbar" aria-label="Comprados" [attr.aria-valuenow]="done().length" aria-valuemin="0" [attr.aria-valuemax]="lists.items().length">
+                <span [style.transform]="'scaleX(' + progress() + ')'"></span>
+              </div>
+              <div class="meta small-line">{{ done().length }} de {{ lists.items().length }} comprados</div>
+              @if (noPrice().length || expiring() || basket().moved.length) {
+                <p class="warn-line">
+                  <ion-icon name="warning-outline" aria-hidden="true" />
+                  <span>{{ warnings() }}</span>
+                </p>
+              }
+            </section>
+          }
+
+          <div class="add glass-card">
+            <ion-icon name="search-outline" aria-hidden="true" class="add-icon" />
             <ion-input
-              fill="outline"
               placeholder="Adicionar outro artigo…"
               aria-label="Adicionar outro artigo"
               enterkeyhint="done"
@@ -94,6 +139,7 @@ import { ItemEditorComponent } from '../ui/item-editor.component';
               (keyup.enter)="addAny()"
               [clearInput]="true"
             />
+            <button class="plus" (click)="addAny()" [disabled]="!typed()" aria-label="Adicionar ao cesto"><ion-icon name="add-outline" /></button>
           </div>
 
           @if (typed(); as t) {
@@ -115,7 +161,7 @@ import { ItemEditorComponent } from '../ui/item-editor.component';
               </ion-button>
               @if (offerHits().length) {
                 <p class="muted small hint">Ou toca num destes:</p>
-                <ion-list class="suggest" lines="full">
+                <ion-list class="suggest glass-card" lines="full">
                   @for (o of offerHits(); track o.id) {
                     <ion-item button detail="false" (click)="pickOffer(o)">
                       <ion-label class="ion-text-wrap">
@@ -131,104 +177,111 @@ import { ItemEditorComponent } from '../ui/item-editor.component';
           }
 
           @if (lists.items().length === 0 && !typed()) {
-            <div class="empty">
-              <ion-icon name="basket-outline" />
+            <div class="empty-state">
+              <svg viewBox="0 0 160 120" aria-hidden="true" class="ill">
+                <ellipse cx="80" cy="108" rx="52" ry="6" class="ill-shadow" />
+                <circle cx="44" cy="30" r="14" class="ill-dot a" />
+                <circle cx="118" cy="22" r="9" class="ill-dot b" />
+                <path d="M52 52 C52 24 108 24 108 52" class="ill-handle" />
+                <rect x="34" y="50" width="92" height="14" rx="7" class="ill-rim" />
+                <path d="M40 66 H120 L112 98 Q110 104 104 104 H56 Q50 104 48 98 Z" class="ill-body" />
+                <path d="M64 74 L67 96 M80 74 V96 M96 74 L93 96" class="ill-lines" />
+              </svg>
               <h2>O teu cesto está vazio</h2>
               <p>Vai às Ofertas e toca em “+ Adicionar ao cesto”, ou escreve acima o que precisas.</p>
-              <ion-button (click)="goOffers()"><ion-icon slot="start" name="pricetag-outline" />Ver ofertas</ion-button>
+              <ion-button size="large" (click)="goOffers()"><ion-icon slot="start" name="pricetag-outline" />Ver ofertas</ion-button>
             </div>
           } @else {
-            @if (basket().covered > 0) {
-              <section class="summary" aria-live="polite">
-                <div class="total">Total: <strong>{{ eur(summary().total) }}</strong></div>
-                <div class="muted">em {{ summary().storeCount }} {{ summary().storeCount === 1 ? 'loja' : 'lojas' }}</div>
-                @if (summary().savingsVsWorst; as s) {
-                  <div class="good">Poupas {{ eur(s) }} face à loja única mais cara</div>
-                }
-                @if (noPrice().length) {
-                  <p class="warn-line"><ion-icon name="warning-outline" aria-hidden="true" />{{ noPrice().length }} sem preço nos folhetos (fora do total).</p>
-                }
-                @if (expiring(); as n) {
-                  <p class="warn-line"><ion-icon name="time-outline" aria-hidden="true" />{{ n }} {{ n === 1 ? 'oferta acaba' : 'ofertas acabam' }} antes do fim da semana.</p>
-                }
-                @if (basket().moved.length; as n) {
-                  <p class="warn-line"><ion-icon name="swap-horizontal-outline" aria-hidden="true" />{{ n }} {{ n === 1 ? 'item mudou' : 'itens mudaram' }} de loja: a escolhida já não o tem.</p>
-                }
-                @if (options().length > 1) {
-                  <ion-button size="small" fill="outline" class="alt" (click)="alternatives()">Ver alternativas</ion-button>
+            @for (sp of basket().stores; track sp.storeId) {
+              @let closed = collapsed().has(sp.storeId);
+              <section class="store glass-card" [class.closed]="closed">
+                <button class="store-head" (click)="toggle(sp.storeId)" [attr.aria-expanded]="!closed">
+                  <span class="badge" aria-hidden="true">{{ storeInitials(sp.storeId) }}</span>
+                  <span class="sname">{{ data.storeName(sp.storeId) }}</span>
+                  <span class="count">{{ sp.lines.length }} {{ sp.lines.length === 1 ? 'item' : 'itens' }}</span>
+                  <span class="sub price">{{ eur(sp.subtotal) }}</span>
+                  <ion-icon name="chevron-down-outline" class="chev" aria-hidden="true" />
+                </button>
+                @if (!closed) {
+                  <ion-list lines="none">
+                    @for (l of sp.lines; track l.item.id) {
+                      <ion-item-sliding class="fade-in" [class.leaving]="leaving().has(l.item.id)">
+                        <ion-item class="row">
+                          <ion-checkbox slot="start" [checked]="false" (ionChange)="check(l.item)" [aria-label]="'Marcar ' + l.item.name + ' como comprado'" />
+                          <ion-label class="ion-text-wrap main" (click)="edit(l.item)" role="button" tabindex="0" (keyup.enter)="edit(l.item)">
+                            <div class="row1">
+                              <span class="iname">{{ l.item.name }}</span>
+                              @if (inFamily() && lists.active().shared && l.item.addedBy) {
+                                <span class="who" [title]="'Adicionado por ' + (family.memberNames().get(l.item.addedBy) ?? '')">{{ family.initials(l.item.addedBy) }}</span>
+                              }
+                            </div>
+                            <div class="second">
+                              {{ productLine(l) }}
+                              @if (cheapestHere().get(l.item.id) === sp.storeId) {
+                                · <span class="good">mais barato aqui</span>
+                              }
+                            </div>
+                          </ion-label>
+                          <div slot="end" class="end">
+                            <span class="price">{{ eur(l.choice.cost.total) }}</span>
+                            <ng-container *ngTemplateOutlet="qtyCtl; context: { $implicit: l.item }" />
+                          </div>
+                        </ion-item>
+                        <ion-item-options side="end">
+                          <ion-item-option color="danger" (click)="remove(l.item)" aria-label="Apagar"><ion-icon slot="icon-only" name="trash-outline" /></ion-item-option>
+                        </ion-item-options>
+                      </ion-item-sliding>
+                    }
+                  </ion-list>
                 }
               </section>
             }
 
-            @for (sp of basket().stores; track sp.storeId) {
-              <ion-list-header class="store-head">
-                <ion-label>{{ data.storeName(sp.storeId) }} <span class="muted small">· {{ sp.lines.length }} {{ sp.lines.length === 1 ? 'item' : 'itens' }}</span></ion-label>
-                <span class="price sub">{{ eur(sp.subtotal) }}</span>
-              </ion-list-header>
-              <ion-list>
-                @for (l of sp.lines; track l.item.id) {
-                  <ion-item-sliding>
-                    <ion-item>
-                      <ion-checkbox slot="start" [checked]="false" (ionChange)="mark(l.item, true)" [aria-label]="'Marcar ' + l.item.name + ' como comprado'" />
-                      <ion-label class="ion-text-wrap" (click)="edit(l.item)" role="button" tabindex="0" (keyup.enter)="edit(l.item)">
-                        <div class="row1">
-                          <span class="strong">{{ l.item.name }}</span>
-                          @if (inFamily() && lists.active().shared && l.item.addedBy) {
-                            <span class="who" [title]="'Adicionado por ' + (family.memberNames().get(l.item.addedBy) ?? '')">{{ family.initials(l.item.addedBy) }}</span>
-                          }
-                        </div>
-                        <div class="muted small">{{ productLine(l) }}</div>
-                      </ion-label>
-                      <div slot="end" class="end">
-                        <div class="stepper">
-                          <button (click)="step(l.item, -1)" [disabled]="!canDec(l.item)" [attr.aria-label]="'Menos ' + l.item.name"><ion-icon name="remove-outline" /></button>
-                          <span class="amt">{{ amount(l.item) }}</span>
-                          <button (click)="step(l.item, 1)" [attr.aria-label]="'Mais ' + l.item.name"><ion-icon name="add-outline" /></button>
-                        </div>
-                        <span class="price">{{ eur(l.choice.cost.total) }}</span>
-                      </div>
-                    </ion-item>
-                    <ion-item-options side="end">
-                      <ion-item-option color="danger" (click)="remove(l.item)" aria-label="Apagar"><ion-icon slot="icon-only" name="trash-outline" /></ion-item-option>
-                    </ion-item-options>
-                  </ion-item-sliding>
-                }
-              </ion-list>
-            }
-
             @if (noPrice().length) {
-              <ion-list-header class="store-head"><ion-label>Sem preço nos folhetos</ion-label></ion-list-header>
-              <ion-list>
-                @for (i of noPrice(); track i.id) {
-                  <ion-item-sliding>
-                    <ion-item>
-                      <ion-checkbox slot="start" [checked]="false" (ionChange)="mark(i, true)" [aria-label]="'Marcar ' + i.name + ' como comprado'" />
-                      <ion-label class="ion-text-wrap" (click)="edit(i)" role="button" tabindex="0" (keyup.enter)="edit(i)">
-                        <div class="strong">{{ i.name }} <span class="muted small">· {{ amount(i) }}</span></div>
-                        <div class="muted small">{{ i.mode === 'especifico' && i.pinned ? 'Já não está em folheto' : 'Não aparece nos folhetos desta semana' }}</div>
-                      </ion-label>
-                    </ion-item>
-                    <ion-item-options side="end">
-                      <ion-item-option color="danger" (click)="remove(i)" aria-label="Apagar"><ion-icon slot="icon-only" name="trash-outline" /></ion-item-option>
-                    </ion-item-options>
-                  </ion-item-sliding>
-                }
-              </ion-list>
+              <section class="store glass-card neutral">
+                <div class="store-head static">
+                  <span class="badge" aria-hidden="true"><ion-icon name="help-outline" /></span>
+                  <span class="sname">Sem preço nos folhetos</span>
+                  <span class="count">fora do total</span>
+                </div>
+                <ion-list lines="none">
+                  @for (i of noPrice(); track i.id) {
+                    <ion-item-sliding class="fade-in" [class.leaving]="leaving().has(i.id)">
+                      <ion-item class="row">
+                        <ion-checkbox slot="start" [checked]="false" (ionChange)="check(i)" [aria-label]="'Marcar ' + i.name + ' como comprado'" />
+                        <ion-label class="ion-text-wrap main" (click)="edit(i)" role="button" tabindex="0" (keyup.enter)="edit(i)">
+                          <div class="iname">{{ i.name }}</div>
+                          <div class="second">{{ i.mode === 'especifico' && i.pinned ? 'Já não está em folheto' : 'Não aparece nos folhetos desta semana' }}</div>
+                        </ion-label>
+                        <div slot="end" class="end">
+                          <ng-container *ngTemplateOutlet="qtyCtl; context: { $implicit: i }" />
+                        </div>
+                      </ion-item>
+                      <ion-item-options side="end">
+                        <ion-item-option color="danger" (click)="remove(i)" aria-label="Apagar"><ion-icon slot="icon-only" name="trash-outline" /></ion-item-option>
+                      </ion-item-options>
+                    </ion-item-sliding>
+                  }
+                </ion-list>
+              </section>
             }
 
             @if (done().length) {
-              <ion-list-header>
-                <ion-label>Comprados ({{ done().length }})</ion-label>
-                <ion-button size="small" (click)="clearDone()">Limpar</ion-button>
-              </ion-list-header>
-              <ion-list>
-                @for (i of done(); track i.id) {
-                  <ion-item>
-                    <ion-checkbox slot="start" [checked]="true" (ionChange)="mark(i, false)" [aria-label]="'Desmarcar ' + i.name" />
-                    <ion-label class="muted done">{{ i.name }}</ion-label>
-                  </ion-item>
-                }
-              </ion-list>
+              <section class="store glass-card bought">
+                <div class="store-head static">
+                  <span class="badge" aria-hidden="true"><ion-icon name="checkmark-outline" /></span>
+                  <span class="sname">Comprados ({{ done().length }})</span>
+                  <ion-button size="small" fill="clear" class="clear" (click)="clearDone()">Limpar</ion-button>
+                </div>
+                <ion-list lines="none">
+                  @for (i of done(); track i.id) {
+                    <ion-item class="row done-row">
+                      <ion-checkbox slot="start" [checked]="true" (ionChange)="mark(i, false)" [aria-label]="'Desmarcar ' + i.name" />
+                      <ion-label class="iname">{{ i.name }}</ion-label>
+                    </ion-item>
+                  }
+                </ion-list>
+              </section>
             }
             @if (basket().covered > 0) {
               <p class="muted tiny pad">Preços de folheto, que podem variar em cada loja física.</p>
@@ -236,41 +289,123 @@ import { ItemEditorComponent } from '../ui/item-editor.component';
           }
         }
       </div>
+
+      <ng-template #qtyCtl let-item>
+        @if (expanded() === item.id) {
+          <div class="stepper fade-in">
+            <button (click)="step(item, -1)" [disabled]="!canDec(item)" [attr.aria-label]="'Menos ' + item.name"><ion-icon name="remove-outline" /></button>
+            <button class="amt" (click)="expanded.set(null)" [attr.aria-label]="'Fechar quantidade de ' + item.name">{{ qtyText(item) }}</button>
+            <button (click)="step(item, 1)" [attr.aria-label]="'Mais ' + item.name"><ion-icon name="add-outline" /></button>
+          </div>
+        } @else {
+          <button class="qty-pill" (click)="expanded.set(item.id)" [attr.aria-label]="'Quantidade de ' + item.name + ': ' + qtyText(item) + '. Toca para mudar.'"><span>{{ qtyText(item) }}</span></button>
+        }
+      </ng-template>
     </ion-content>
   `,
   styles: `
-    .list-select { max-width: 70vw; font-weight: 600; --padding-start: 0; }
-    .shared-note { display: flex; align-items: center; gap: 6px; margin: 10px 16px 0; font-size: 0.9rem; color: var(--cesto-muted); }
-    .add { padding: 12px 16px 4px; }
-    .add ion-input { --border-radius: 14px; min-height: 52px; font-size: 1.05rem; }
-    .choose { padding: 4px 16px 8px; }
-    .choose .big { min-height: 60px; margin: 6px 0; --border-radius: 14px; text-transform: none; }
+    .list-select { max-width: 60vw; font-weight: 600; --padding-start: 0; }
+    .avatars { display: inline-flex; margin-right: 4px; }
+    .av { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 0.72rem; font-weight: 700;
+      background: var(--glass-accent-soft); color: var(--ion-color-primary); border: 2px solid var(--ion-background-color); margin-left: -8px; }
+    .av:first-child { margin-left: 0; }
+    .wrap { padding: 4px 16px 32px; }
+    .shared-note { display: flex; align-items: center; gap: 6px; margin: 8px 4px 0; font-size: 0.85rem; color: var(--cesto-muted); }
+
+    .summary { margin: 12px 0 0; padding: 16px 18px 14px; }
+    .sum-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .total { font-size: 2.2rem; font-weight: 750; line-height: 1.05; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+    .total.none { font-size: 1.4rem; }
+    .meta { font-size: 0.88rem; color: var(--cesto-muted); margin-top: 4px; }
+    .good { color: var(--cesto-good); font-weight: 650; }
+    .alt { margin: 2px 0 0; min-height: 44px; flex: none; --border-radius: 14px; }
+    .prog { height: 6px; border-radius: 3px; background: var(--glass-sep); overflow: hidden; margin-top: 14px; }
+    .prog span { display: block; height: 100%; background: var(--ion-color-primary); border-radius: 3px; transform-origin: left center; transition: transform 240ms ease-out; }
+    .small-line { margin-top: 6px; }
+    .warn-line { display: flex; gap: 6px; align-items: flex-start; margin: 10px 0 0; font-size: 0.88rem; color: var(--cesto-warn-text); }
+    .warn-line ion-icon { flex: none; margin-top: 2px; }
+
+    .add { display: flex; align-items: center; gap: 4px; margin: 18px 0 0; padding: 4px 6px 4px 14px; min-height: 60px; }
+    .add-icon { font-size: 1.25rem; color: var(--cesto-muted); flex: none; }
+    .add ion-input { font-size: 1.05rem; --padding-start: 8px; min-height: 52px; --highlight-height: 0; --border-width: 0; }
+    .add:focus-within { outline: 2px solid var(--ion-color-primary); outline-offset: -1px; }
+    .plus { all: unset; box-sizing: border-box; flex: none; width: 48px; height: 48px; border-radius: 16px; display: grid; place-items: center; cursor: pointer;
+      background: var(--ion-color-primary); color: var(--ion-color-primary-contrast); font-size: 1.4rem; transition: transform 120ms ease-out, opacity 120ms; }
+    .plus:active { transform: scale(0.94); }
+    .plus:disabled { opacity: 0.35; cursor: default; }
+    .plus:focus-visible { outline: 2px solid var(--ion-color-primary); outline-offset: 2px; }
+
+    .choose { padding: 8px 0 0; }
+    .choose .big { min-height: 60px; margin: 6px 0; --border-radius: 16px; }
     .btn-text { display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 2px; width: 100%; padding: 6px 0; }
     .btn-text strong { font-size: 1rem; }
     .btn-text span { font-size: 0.85rem; opacity: 0.85; font-weight: 400; white-space: normal; }
     .dym { margin: 0; }
     .hint { margin: 8px 2px 4px; }
-    .suggest { border-radius: 12px; border: 1px solid var(--cesto-line); }
-    .summary { margin: 12px; padding: 16px; border-radius: 18px; background: var(--ion-item-background); border: 1px solid var(--cesto-line); }
-    .summary .total { font-size: 1.35rem; }
-    .summary .good { color: var(--cesto-good); font-weight: 600; margin-top: 4px; }
-    .warn-line { display: flex; gap: 6px; align-items: flex-start; margin: 8px 0 0; font-size: 0.9rem; color: var(--cesto-warn-text); }
-    .warn-line ion-icon { flex: none; margin-top: 2px; }
-    .alt { margin: 12px 0 0; min-height: 44px; text-transform: none; }
-    .store-head { margin-top: 8px; padding-right: 16px; }
-    .store-head ion-label { font-size: 1.05rem; font-weight: 700; }
-    .sub { font-size: 0.95rem; }
+    .suggest { overflow: hidden; }
+
+    .store { margin: 18px 0 0; overflow: hidden; content-visibility: auto; contain-intrinsic-size: auto 220px; }
+    .store-head { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 10px; padding: 12px 14px 12px 16px; min-height: 56px; cursor: pointer; }
+    .store-head.static { cursor: default; }
+    .store-head:focus-visible { outline: 2px solid var(--ion-color-primary); outline-offset: -2px; border-radius: var(--glass-radius); }
+    .badge { width: 34px; height: 34px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 0.82rem; font-weight: 700;
+      background: var(--glass-accent-soft); color: var(--ion-color-primary); }
+    .neutral .badge, .bought .badge { background: var(--glass-sep); color: var(--cesto-muted); }
+    .sname { font-weight: 700; font-size: 1rem; }
+    .count { font-size: 0.82rem; color: var(--cesto-muted); }
+    .sub { margin-left: auto; font-size: 1rem; }
+    .clear { margin-left: auto; min-height: 44px; }
+    .chev { font-size: 1.1rem; color: var(--cesto-muted); transition: transform 180ms ease-out; flex: none; }
+    .closed .chev { transform: rotate(-90deg); }
+    .store ion-list { padding: 0 0 6px; }
+
+    .row { --padding-start: 10px; --inner-padding-end: 12px; --min-height: 64px; }
+    ion-item-sliding + ion-item-sliding .row, .done-row + .done-row { border-top: 1px solid var(--glass-sep); }
+    ion-checkbox { --size: 24px; --border-radius: 8px; padding: 10px; margin: 0 4px 0 0; }
+    .main { margin: 10px 0; cursor: pointer; }
     .row1 { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-    .who { font-size: 0.7rem; font-weight: 700; color: var(--cesto-muted); border: 1px solid var(--cesto-line); border-radius: 10px; padding: 1px 6px; }
-    .end { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
-    .stepper { display: flex; align-items: center; gap: 2px; }
-    .stepper button { all: unset; box-sizing: border-box; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; cursor: pointer; color: var(--ion-color-primary); font-size: 1.1rem; }
-    .stepper button:disabled { color: var(--cesto-line); cursor: default; }
+    .iname { font-weight: 600; font-size: 1rem; }
+    .second { font-size: 0.82rem; color: var(--cesto-muted); margin-top: 3px; line-height: 1.35; font-weight: 400; }
+    .who { font-size: 0.72rem; font-weight: 700; color: var(--cesto-muted); border: 1px solid var(--glass-sep); border-radius: 10px; padding: 1px 6px; }
+    .end { display: flex; flex-direction: column; align-items: flex-end; gap: 0; margin-left: 8px; }
+    .end .price { font-size: 1rem; }
+    .qty-pill { all: unset; box-sizing: border-box; min-height: 44px; min-width: 44px; display: grid; place-items: center end; cursor: pointer; }
+    .qty-pill span { font-size: 0.82rem; padding: 3px 10px; border-radius: 999px; background: var(--glass-sep); color: var(--ion-text-color); }
+    .qty-pill:focus-visible span { outline: 2px solid var(--ion-color-primary); }
+    .stepper { display: flex; align-items: center; }
+    .stepper button { all: unset; box-sizing: border-box; min-width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; cursor: pointer; color: var(--ion-color-primary); font-size: 1.1rem; }
+    .stepper button.amt { min-width: 52px; border-radius: 12px; font-size: 0.82rem; color: var(--ion-text-color); font-weight: 600; }
+    .stepper button:disabled { color: var(--glass-sep); cursor: default; }
     .stepper button:focus-visible { outline: 2px solid var(--ion-color-primary); }
-    .amt { min-width: 3.5ch; text-align: center; font-size: 0.9rem; }
-    .done { text-decoration: line-through; }
-    .pad { padding: 8px 16px; }
+
+    /* marcar comprado: encolhe e desaparece (só transform/opacity) */
+    ion-item-sliding { transition: transform 180ms ease-out, opacity 180ms ease-out; }
+    ion-item-sliding.leaving { transform: scale(0.97); opacity: 0; }
+    .bought ion-item { opacity: 0.55; }
+    .bought .iname { font-weight: 500; }
+
+    .empty-state { text-align: center; padding: 28px 16px 12px; color: var(--cesto-muted); }
+    .empty-state h2 { color: var(--ion-text-color); font-size: 1.2rem; margin: 12px 0 6px; }
+    .empty-state p { margin: 0 auto 18px; max-width: 32ch; line-height: 1.45; }
+    .ill { width: 168px; height: 126px; }
+    .ill-shadow { fill: var(--glass-sep); }
+    .ill-dot.a { fill: var(--glass-accent-soft); }
+    .ill-dot.b { fill: rgba(168, 190, 214, 0.45); }
+    .ill-handle { fill: none; stroke: var(--ion-color-primary); stroke-width: 7; stroke-linecap: round; }
+    .ill-rim { fill: var(--ion-color-primary); }
+    .ill-body { fill: var(--glass-accent-soft); stroke: var(--ion-color-primary); stroke-width: 4; stroke-linejoin: round; }
+    .ill-lines { stroke: var(--ion-color-primary); stroke-width: 4; stroke-linecap: round; opacity: 0.7; }
+
+    .sk { display: grid; gap: 18px; padding-top: 12px; }
+    .sk-sum { height: 132px; border-radius: var(--glass-radius); }
+    .sk-add { height: 60px; border-radius: var(--glass-radius); }
+    .sk-store { height: 200px; border-radius: var(--glass-radius); }
+    .sk-store.short { height: 120px; }
+    .pad { padding: 14px 4px 0; }
     ion-label[role='button'] { cursor: pointer; }
+    @media (prefers-reduced-motion: reduce) {
+      ion-item-sliding, .prog span, .chev, .plus { transition: none; }
+    }
   `,
 })
 export class CestoPage {
@@ -331,8 +466,80 @@ export class CestoPage {
     return out;
   });
 
-  protected amount(i: ListItem): string {
-    return amountLabel(i);
+  /** Lojas recolhidas (toque no cabeçalho). */
+  protected readonly collapsed = signal<ReadonlySet<string>>(new Set());
+  /** Item com o −/+ aberto (só um de cada vez, para não poluir). */
+  protected readonly expanded = signal<string | null>(null);
+  /** Itens a sair (animação de "comprado"). */
+  protected readonly leaving = signal<ReadonlySet<string>>(new Set());
+  private readonly reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  protected readonly progress = computed(() => {
+    const n = this.lists.items().length;
+    return n ? this.done().length / n : 0;
+  });
+
+  /** Para cada item, a loja onde está mais barato (só quando há 2+ lojas a comparar). */
+  protected readonly cheapestHere = computed(() => {
+    const m = new Map<string, string>();
+    for (const q of this.compare.quotes()) {
+      if (q.best.size < 2) continue;
+      // só quando compensa mesmo: pelo menos 10% mais barato do que a loja seguinte
+      const sorted = [...q.best].sort((a, b) => a[1].cost.total - b[1].cost.total);
+      const [first, second] = sorted;
+      if (first && second && first[1].cost.total <= second[1].cost.total * 0.9) m.set(q.item.id, first[0]);
+    }
+    return m;
+  });
+
+  protected readonly warnings = computed(() => {
+    const out: string[] = [];
+    const n = this.noPrice().length;
+    if (n) out.push(`${n} sem preço (fora do total)`);
+    const e = this.expiring();
+    if (e) out.push(`${e} ${e === 1 ? 'oferta acaba' : 'ofertas acabam'} antes do fim da semana`);
+    const mv = this.basket().moved.length;
+    if (mv) out.push(`${mv} ${mv === 1 ? 'item mudou' : 'itens mudaram'} de loja`);
+    return out.join(' · ');
+  });
+
+  /** Quem partilha a lista (iniciais no cabeçalho). */
+  protected readonly sharedWith = computed(() =>
+    this.inFamily() && this.lists.active().shared ? this.family.members().slice(0, 3).map((m) => ({ uid: m.uid, initials: this.family.initials(m.uid) })) : [],
+  );
+  protected readonly sharedNames = computed(() => this.family.members().map((m) => m.displayName).join(', '));
+
+  protected toggle(storeId: string): void {
+    const next = new Set(this.collapsed());
+    if (next.has(storeId)) next.delete(storeId);
+    else next.add(storeId);
+    this.collapsed.set(next);
+  }
+
+  protected storeInitials(id: string): string {
+    const words = this.data.storeName(id).split(/\s+/).filter(Boolean);
+    return (words.length > 1 ? words[0]![0]! + words[1]![0]! : (words[0] ?? '?').slice(0, 2)).toUpperCase();
+  }
+
+  /** Marcar comprado com uma pequena animação antes de passar para "Comprados". */
+  protected check(i: ListItem): void {
+    if (this.reduceMotion) {
+      this.mark(i, true);
+      return;
+    }
+    this.leaving.set(new Set([...this.leaving(), i.id]));
+    setTimeout(() => {
+      this.mark(i, true);
+      const next = new Set(this.leaving());
+      next.delete(i.id);
+      this.leaving.set(next);
+    }, 180);
+  }
+
+  /** "1 un", "1,5 kg", "2 L" — sempre visível (o amountLabel omite "1 un"). */
+  protected qtyText(i: ListItem): string {
+    const a = amountOf(i);
+    return `${formatAmount(a.value)} ${a.unit === 'l' ? 'L' : a.unit}`;
   }
 
   /** O produto concreto que entra na conta ("Leite Mimosa 1 L · 2 × 1,20 €"). */

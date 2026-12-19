@@ -160,7 +160,7 @@ async function save(page) {
   const { page } = await withItem('trufas brancas');
   await setAmount(page, '2');
   await save(page);
-  check(!(await editorOpen(page)) && (await firstRow(page)).includes('trufas brancas · 2 un'), 'sem preço: grava "trufas brancas · 2 un"');
+  check(!(await editorOpen(page)) && (await rowHas(page, 'trufas brancas', '2 un')), 'sem preço: grava "trufas brancas" com 2 un');
   await page.close();
 }
 

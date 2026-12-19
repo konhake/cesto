@@ -18,7 +18,7 @@ import { ListsService } from '../core/lists.service';
     <ion-content>
       <div class="wrap narrow">
         @if (state() === 'loading') {
-          <div class="empty"><ion-spinner /><p>A confirmar o código…</p></div>
+          <div class="empty"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><p role="status">A confirmar o código…</p></div>
         } @else if (state() === 'error') {
           <div class="empty">
             <ion-icon name="alert-circle-outline" />

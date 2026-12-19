@@ -107,7 +107,7 @@ await ana.page.locator('app-cesto .add ion-input input').press('Enter');
 await wait(600);
 let anaList = await text(ana.page, 'app-cesto');
 check(anaList.includes('leite') && anaList.includes('2 un') && anaList.includes('pizza'), '[ana] itens gravados na conta (leite · 2 un, pão, pizza)');
-check(/Total: .*€/.test(anaList) && (await ana.page.locator('app-cesto .store-head').count()) >= 1, '[ana] cesto com total e itens por loja');
+check(/€/.test(await text(ana.page, 'app-cesto .summary .total')) && (await ana.page.locator('app-cesto .store-head').count()) >= 1, '[ana] cesto com total e itens por loja');
 await ana.shot('05-lista');
 
 // ---------- Ana: criar plano familiar e convidar ----------
@@ -200,10 +200,10 @@ await alertButton(rui.page, 'Romper ligação').click();
 await rui.page.waitForURL(/#\/cesto/, { timeout: 15000 });
 await wait(800);
 ruiList = await text(rui.page, 'app-cesto');
-check(!ruiList.includes('Partilhada com a família') && !ruiList.includes('Total:') && ruiList.includes('O teu cesto está vazio'), '[rui] depois de sair, já não vê a lista da família (fica com a sua, vazia)');
+check(!ruiList.includes('Partilhada com a família') && (await rui.page.locator('app-cesto .summary').count()) === 0 && ruiList.includes('O teu cesto está vazio'), '[rui] depois de sair, já não vê a lista da família (fica com a sua, vazia)');
 await rui.shot('10-depois-de-sair');
 anaList = await text(ana.page, 'app-cesto');
-check(anaList.includes('Total:') && anaList.includes('Partilhada com a família'), '[ana] continua com a lista da família');
+check((await ana.page.locator('app-cesto .summary .total').count()) === 1 && anaList.includes('Partilhada com a família'), '[ana] continua com a lista da família');
 await ana.page.goto(BASE + '#/conta/familia');
 await ana.page.getByText('Quem está no plano (1 de 6)').waitFor({ timeout: 15000 });
 check(true, '[ana] o plano passou a ter 1 pessoa');

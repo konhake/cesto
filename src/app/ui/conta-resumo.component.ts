@@ -29,7 +29,7 @@ import { ListsService, readLocalLists } from '../core/lists.service';
         <ion-button fill="outline" routerLink="/criar-conta">Criar conta</ion-button>
       </div>
     } @else {
-      <ion-list>
+      <ion-list class="glass-card glass-list">
         <ion-item>
           <ion-label class="ion-text-wrap">
             <div class="strong">{{ auth.displayName() }}</div>

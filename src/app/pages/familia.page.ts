@@ -49,7 +49,7 @@ import { ListsService } from '../core/lists.service';
           </div>
 
           <ion-list-header>Quem está no plano ({{ f.memberCount }} de {{ f.maxMembers }})</ion-list-header>
-          <ion-list>
+          <ion-list class="glass-card glass-list">
             @for (m of family.members(); track m.uid) {
               <ion-item>
                 <span class="avatar" slot="start" aria-hidden="true">{{ family.initials(m.uid) }}</span>
@@ -88,7 +88,7 @@ import { ListsService } from '../core/lists.service';
               }
             </div>
             @if (family.invites().length) {
-              <ion-list>
+              <ion-list class="glass-card glass-list">
                 @for (i of family.invites(); track i.code) {
                   <ion-item>
                     <ion-label><span class="mono">{{ i.code }}</span> <span class="muted small">· {{ expires(i) }}</span></ion-label>

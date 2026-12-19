@@ -50,7 +50,7 @@ import { ContaResumoComponent } from '../ui/conta-resumo.component';
         } @else if (native && data.source() === 'incluido') {
           <p class="note">A mostrar os dados que vieram com a app. Liga-te à internet e toca em Recarregar para os atualizar.</p>
         }
-        <ion-list>
+        <ion-list class="glass-card glass-list">
           @for (s of available(); track s.id) {
             <ion-item>
               <ion-toggle [ngModel]="!settings.disabled().has(s.id)" (ngModelChange)="settings.setStoreEnabled(s.id, $event)">
@@ -99,7 +99,7 @@ import { ContaResumoComponent } from '../ui/conta-resumo.component';
         </div>
 
         <ion-list-header>Preferências</ion-list-header>
-        <ion-list>
+        <ion-list class="glass-card glass-list">
           <ion-item>
             <ion-icon slot="start" name="calendar-outline" aria-hidden="true" />
             <ion-label class="ion-text-wrap">
@@ -152,7 +152,7 @@ import { ContaResumoComponent } from '../ui/conta-resumo.component';
         </ion-list>
 
         <ion-list-header>Ajuda</ion-list-header>
-        <ion-list>
+        <ion-list class="glass-card glass-list">
           <ion-item button detail="true" (click)="help()">
             <ion-icon slot="start" name="help-circle-outline" aria-hidden="true" />
             <ion-label class="ion-text-wrap">
