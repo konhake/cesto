@@ -3,7 +3,9 @@ import type { Quantity } from '../../../shared/quantity';
 import { parsePromoText } from '../../../shared/promo';
 import { parseQuantity } from '../../../shared/quantity';
 import { buildOffer, currentWeek, decodeHtml, isoDate, parsePrice, stripTags, type StoreScraper } from '../build-offer';
-import { getText, mapLimit } from '../http';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { CACHE_DIR, getText, mapLimit } from '../http';
 import { readIpaperFlyer } from '../ipaper';
 
 const BASE = 'https://www.continente.pt';
@@ -105,6 +107,52 @@ export function parseProductPage(html: string, url: string): ContinenteProduct |
   };
 }
 
+/** Produto já lido numa corrida anterior, com os folhetos onde aparecia nessa altura. */
+export interface SavedProduct {
+  fetchedAt: string; // yyyy-mm-dd
+  flyers: string[]; // URLs dos folhetos onde o produto aparecia, ordenados
+  product: ContinenteProduct;
+}
+
+/** Quantos dias uma leitura pode ser reaproveitada (o folheto semanal dura 7 dias). */
+export const REUSE_DAYS = 7;
+const STATE_FILE = join(CACHE_DIR, 'continente-produtos.json');
+
+function daysBetween(a: string, b: string): number {
+  return Math.round((Date.parse(b) - Date.parse(a)) / 86400_000);
+}
+
+/**
+ * Decide que produtos se podem reaproveitar da corrida anterior. Só se reaproveita se o produto
+ * continua exatamente nos mesmos folhetos (o folheto é o mesmo, logo a promoção é a mesma),
+ * a leitura tem menos de REUSE_DAYS dias e a promoção ainda não acabou. O resto volta a ser lido.
+ */
+export function planFetch(
+  current: ReadonlyMap<string, readonly string[]>,
+  saved: Readonly<Record<string, SavedProduct>>,
+  today: string,
+): { reuse: Map<string, SavedProduct>; fetch: string[] } {
+  const reuse = new Map<string, SavedProduct>();
+  const fetch: string[] = [];
+  for (const [pid, flyers] of current) {
+    const s = saved[pid];
+    const sameFlyers = !!s && s.flyers.join(' ') === [...flyers].sort().join(' ');
+    const fresh = !!s && daysBetween(s.fetchedAt, today) <= REUSE_DAYS && s.fetchedAt <= today;
+    const stillValid = !!s && (!s.product.validTo || s.product.validTo >= today);
+    if (s && sameFlyers && fresh && stillValid) reuse.set(pid, s);
+    else fetch.push(pid);
+  }
+  return { reuse, fetch };
+}
+
+function readState(): Record<string, SavedProduct> {
+  try {
+    return existsSync(STATE_FILE) ? (JSON.parse(readFileSync(STATE_FILE, 'utf8')) as Record<string, SavedProduct>) : {};
+  } catch {
+    return {};
+  }
+}
+
 export const continente: StoreScraper = {
   id: 'continente',
   name: 'Continente',
@@ -112,22 +160,25 @@ export const continente: StoreScraper = {
   async fetchOffers() {
     const flyers = pickFlyers(await getText(`${BASE}/folhetos/`));
     if (flyers.length === 0) throw new Error('Continente: nenhum folheto semanal em /folhetos/');
-    const ids = new Set<string>();
+    // produto → folhetos onde aparece
+    const where = new Map<string, string[]>();
     for (const f of flyers) {
       try {
         const fl = await readIpaperFlyer(f);
-        for (const p of fl.products) ids.add(p.productId);
+        for (const p of fl.products) where.set(p.productId, [...(where.get(p.productId) ?? []), f]);
         console.log(`  Continente: ${f} → ${fl.products.length} produtos`);
       } catch (e) {
         console.warn(`  Continente: ${(e as Error).message}, ignorado`);
       }
     }
-    if (ids.size === 0) throw new Error('Continente: nenhum folheto com produtos');
+    if (where.size === 0) throw new Error('Continente: nenhum folheto com produtos');
     const today = isoDate(new Date());
     const weekEnd = currentWeek().to;
+    const { reuse, fetch } = planFetch(where, readState(), today);
+    console.log(`  Continente: ${reuse.size} produtos já lidos neste folheto, ${fetch.length} a ler`);
     let failed = 0;
     // As páginas são servidas a 1 pedido/s (rate limit do domínio); 2 em paralelo só sobrepõe a espera.
-    const results = await mapLimit([...ids], 2, async (pid) => {
+    const fetched = await mapLimit(fetch, 2, async (pid) => {
       try {
         const html = await getText(`${BASE}/produto/x-${pid}.html`);
         return parseProductPage(html, `${BASE}/produto/x-${pid}.html`);
@@ -136,6 +187,17 @@ export const continente: StoreScraper = {
         return null;
       }
     });
+    const state: Record<string, SavedProduct> = Object.fromEntries(reuse);
+    fetch.forEach((pid, i) => {
+      const product = fetched[i];
+      if (product) state[pid] = { fetchedAt: today, flyers: [...where.get(pid)!].sort(), product };
+    });
+    try {
+      writeFileSync(STATE_FILE, JSON.stringify(state));
+    } catch (e) {
+      console.warn(`  Continente: não foi possível guardar a memória de produtos (${(e as Error).message})`);
+    }
+    const results = Object.values(state).map((s) => s.product);
     if (failed) console.warn(`  Continente: ${failed} páginas de produto falharam`);
     const out: Offer[] = [];
     for (const p of results) {

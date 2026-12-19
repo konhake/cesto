@@ -1,10 +1,13 @@
 name: Recolher folhetos e publicar
 
 on:
-  # Segunda de manhã (folhetos novos), quarta à tarde e sexta de manhã (fim de semana). Horas em UTC.
+  # No dia em que cada folheto muda. Horas em UTC.
+  # Segunda: Aldi e Lidl · terça: Continente e Pingo Doce · quinta: Auchan · sexta: fins de semana.
+  # As outras lojas também correm, mas o Continente só volta a ler os produtos que mudaram.
   schedule:
     - cron: '30 5 * * 1'
-    - cron: '0 16 * * 3'
+    - cron: '0 7 * * 2'
+    - cron: '0 7 * * 4'
     - cron: '30 5 * * 5'
   workflow_dispatch:
     inputs:

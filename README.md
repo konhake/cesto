@@ -17,7 +17,7 @@ npm start                      # app em http://localhost:4200
 ```
 
 Cada execução de `npm run scrape` respeita o `robots.txt`, faz no máximo 1 pedido por segundo por site (o Lidl, 1 a cada 20 s) e usa a cache em `scraper/.cache/`.
-A primeira recolha do **Continente** e do **Pingo Doce** demora ~30–40 min, porque cada produto tem uma página própria. As lojas correm em paralelo. No Pingo Doce, as recolhas seguintes só leem produtos novos.
+A primeira recolha do **Continente** e do **Pingo Doce** demora ~30–40 min, porque cada produto tem uma página própria. As lojas correm em paralelo. Nas recolhas seguintes, o Pingo Doce só lê produtos novos e o Continente só volta a ler os produtos que mudaram de folheto ou cuja promoção acabou (a memória fica em `scraper/.cache/continente-produtos.json`, guardada entre corridas pela cache do GitHub Actions). O `robots.txt` do Continente proíbe paginar a grelha de categorias (`?cgid`, `&start=`, `&sz`), por isso não há atalho mais rápido.
 
 Outros comandos:
 
@@ -42,7 +42,7 @@ Se um scraper falhar, os dados anteriores dessa loja ficam como estavam. O erro 
 4. Em **Settings → Actions → General → Workflow permissions**, escolhe **Read and write permissions**, para o workflow poder guardar os dados.
 5. Vai a **Actions → "Recolher folhetos e publicar" → Run workflow** para a primeira recolha (~40 min).
    No fim, a app fica em `https://<o-teu-utilizador>.github.io/cesto/`.
-6. Daí em diante corre sozinho: **segunda de manhã, quarta à tarde e sexta de manhã**. Cada `git push` para `main` volta a publicar a app (sem recolher).
+6. Daí em diante corre sozinho: **segunda, terça, quinta e sexta de manhã**, no dia em que cada folheto muda (segunda: Aldi e Lidl; terça: Continente e Pingo Doce; quinta: Auchan; sexta: fins de semana). Cada `git push` para `main` volta a publicar a app (sem recolher).
 
 No telemóvel, abre o endereço no Chrome e escolhe **Adicionar ao ecrã principal**. Funciona offline com os últimos dados.
 

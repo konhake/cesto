@@ -67,7 +67,7 @@ Números = o que saiu de facto nesta semana (S50, 07–14/12).
 ### Continente — ✅ dificuldade 3, fragilidade 3
 - Folhetos em iPaper (`folhetos.continente.pt/2026/12/semanal-50-…/`). O HTML do folheto traz URLs assinados para blocos JSON (`cdn.ipaper.io/…/Enrichments/…/PageX-Y.json`) com **1 949 produtos** do semanal (60 páginas): `productId` (= ID da loja online), nome e preço.
 - ⚠️ O `price` do iPaper **nem sempre é o preço promocional**: no bacalhau dizia 25,99, e a página de produto tem 19,49 €/kg. Por isso o preço vem da **página de produto** (`/produto/x-<id>.html` redireciona para a página certa), que tem preço, PVPR/riscado, %, quantidade, €/kg, marca, **EAN** (`gtin`) e imagem.
-- Custo: cada página de produto pesa ~1,7 MB. A 1 pedido/s, a 1.ª corrida demora ~35 min. Proposta: cache em disco por produto (marca/quantidade/EAN quase não mudam) e, nas corridas seguintes, buscar só o preço dos produtos do folheto da semana.
+- Custo: cada página de produto pesa ~1,7 MB. A 1 pedido/s, a 1.ª corrida demora ~35 min. Desde 12/12 há uma memória por produto: um produto lido num folheto não volta a ser lido enquanto continuar nos mesmos folhetos, a promoção não acabar e a leitura tiver menos de 7 dias. A grelha de categorias seria mais rápida, mas o `robots.txt` proíbe os parâmetros de paginação (`?cgid`, `&start=`, `&sz`).
 - Validade: "até dd/MM" na página de produto. Se faltar, usa-se a semana do folheto.
 - Exemplo: *Lombos de Bacalhau 4 Meses de Cura MSC Congelado Riberalves* · emb. 240 g · **6,54 €** · PVPR 13,09 € · −50% · 27,25 €/kg · EAN 5601809015216.
 
@@ -119,7 +119,7 @@ Serviria para o Intermarché (via folhetos.pt) e o E.Leclerc. **Estimativa minha
 |---|---|---|---|
 | Aldi | ✅ a funcionar | 224 | 85 de marca própria, 48 com preço antes |
 | Auchan | ✅ a funcionar | ~2160 | preços da loja online; 412 só com cartão |
-| Continente | ✅ a funcionar | ~2060 | página de produto por oferta (~35 min a 1 pedido/s) |
+| Continente | ✅ a funcionar | ~2060 | página de produto por oferta: ~35 min no 1.º dia de cada folheto; nas outras corridas só lê o que mudou |
 | Pingo Doce | ✅ a funcionar | ~1665 | sem preço antes; páginas de produto em cache 30 dias |
 | Lidl | ✅ a funcionar (PDF) | ~711 | API bloqueada (401); dados lidos dos PDFs dos folhetos, sem imagens |
 | Intermarché, El Corte Inglés | ⛔ indisponível | — | bloqueiam acessos automáticos; não contornado |

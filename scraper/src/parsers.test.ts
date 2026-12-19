@@ -3,7 +3,7 @@ import { buildOffer, parsePrice, parsePtDateRange } from './build-offer';
 import { isAllowed, parseRobots } from './http';
 import { aldiCategory } from './stores/aldi';
 import { parsePromoBadge } from './stores/auchan';
-import { pickFlyers as pickContinente } from './stores/continente';
+import { pickFlyers as pickContinente, planFetch, type ContinenteProduct, type SavedProduct } from './stores/continente';
 import { parseLidlDates, pdfProductToOffer } from './stores/lidl';
 import { pageDates, parseLidlPage, type PdfItem } from './stores/lidl-pdf';
 import { pickFlyers as pickPingoDoce } from './stores/pingodoce';
@@ -166,5 +166,46 @@ describe('Lidl: PDF do folheto', () => {
     const ctx = { validFrom: '2026-12-07', validTo: '2026-12-13', sourceUrl: 'https://exemplo.test' };
     const p = { nameLines: ['MARCA', 'Bombons'], info: ['Emb. 319 g'], price: 9.99, oldPrice: 14.99, discountPct: 33, lidlPlus: false, pvpr: true, labels: [] };
     expect(pdfProductToOffer(p, ctx)).toMatchObject({ price: 9.99, priceBefore: null, promo: null });
+  });
+});
+
+describe('Continente: reaproveitar produtos já lidos', () => {
+  const SEM = 'https://folhetos.continente.pt/2026/12/semanal-50-te12/';
+  const FDS = 'https://folhetos.continente.pt/2026/12/fim-de-semana-s50-pp99/';
+  const NOVO = 'https://folhetos.continente.pt/2026/12/semanal-51-te12/';
+  const prod = (validTo: string | null): ContinenteProduct => ({
+    name: 'Arroz Agulha', brand: 'Marca Teste', ean: null, image: null, url: 'https://www.continente.pt/produto/x-1.html',
+    price: 1.29, priceBefore: null, quantity: { value: 1, unit: 'kg' }, promo: null, voucherPercent: null, validTo, category: '',
+  });
+  const saved = (fetchedAt: string, flyers: string[], validTo: string | null = '2026-12-14'): SavedProduct => ({ fetchedAt, flyers, product: prod(validTo) });
+
+  it('reaproveita no mesmo folheto e volta a ler o resto', () => {
+    const current = new Map([
+      ['1', [SEM]], // igual → reaproveita
+      ['2', [SEM, FDS]], // passou a estar também no fim de semana → ler
+      ['3', [SEM]], // nunca lido → ler
+      ['4', [NOVO]], // folheto novo → ler
+      ['5', [SEM]], // promoção acabou → ler
+      ['6', [SEM]], // leitura antiga → ler
+      ['7', [FDS, SEM]], // mesma lista noutra ordem → reaproveita
+      ['8', [SEM]], // sem data de fim → reaproveita
+    ]);
+    const { reuse, fetch } = planFetch(current, {
+      '1': saved('2026-12-09', [SEM]),
+      '2': saved('2026-12-09', [SEM]),
+      '4': saved('2026-12-09', [SEM]),
+      '5': saved('2026-12-09', [SEM], '2026-12-11'),
+      '6': saved('2026-12-01', [SEM]),
+      '7': saved('2026-12-09', [FDS, SEM].sort()),
+      '8': saved('2026-12-09', [SEM], null),
+    }, '2026-12-12');
+    expect([...reuse.keys()].sort()).toEqual(['1', '7', '8']);
+    expect(fetch.sort()).toEqual(['2', '3', '4', '5', '6']);
+  });
+
+  it('sem memória lê tudo', () => {
+    const { reuse, fetch } = planFetch(new Map([['1', [SEM]]]), {}, '2026-12-12');
+    expect(reuse.size).toBe(0);
+    expect(fetch).toEqual(['1']);
   });
 });
