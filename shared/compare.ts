@@ -1,6 +1,7 @@
 import type { CategoryId, Offer, Unit } from './offer';
 import { costForQuantity, type PriceOptions, type QuantityCost, round, eur } from './promo';
 import { toBase } from './quantity';
+import { groupKey } from './product-grouping';
 import { queryVariants } from './search';
 import { matchesWords, normalize, queryWords, similarity, textWords } from './text';
 
@@ -26,6 +27,10 @@ export interface ItemFilters {
   /** Tamanho mínimo/máximo da embalagem, na unidade base (kg, l ou un). */
   minSize?: number | null;
   maxSize?: number | null;
+  /** Grupo de comparação das Ofertas ("Leite meio-gordo"): compara só produtos desse tipo. */
+  group?: string | null;
+  /** Loja onde a pessoa quer comprar (escolhida nas Ofertas ou em "Ver alternativas"). */
+  store?: string | null;
 }
 
 export interface ListItem {
@@ -283,7 +288,11 @@ export function quoteItem(item: ListItem, ctx: CompareContext): ItemQuote {
       else if (!ignored.has(o.id)) proposals.push(c);
     }
   } else {
-    const matched = sizeSanity(item, matchGeneral(item, offers), ctx.sizeSanityFactor);
+    // vindo das Ofertas: os produtos do mesmo grupo (mesmo tipo, comparável por kg/l/un);
+    // se o grupo já não existir nos folhetos, procura pelo nome como qualquer item
+    const group = item.filters?.group;
+    const inGroup = group ? offers.filter((o) => groupKey(o) === group && (!item.filters?.storeBrandOnly || o.isStoreBrand)) : [];
+    const matched = inGroup.length ? inGroup : sizeSanity(item, matchGeneral(item, offers), ctx.sizeSanityFactor);
     for (const o of matched) push(makeChoice(item, o, 'geral', ctx));
   }
 

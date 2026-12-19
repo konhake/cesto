@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import {
   IonButton,
   IonContent,
@@ -42,7 +43,8 @@ import { ContaResumoComponent } from '../ui/conta-resumo.component';
       <div class="wrap">
         <app-conta-resumo />
 
-        <ion-list-header>Supermercados</ion-list-header>
+        <ion-list-header>Supermercados que uso</ion-list-header>
+        <p class="muted small pad">Desliga as lojas onde não vais. Os cartões contam os preços "com cartão".</p>
         @if (data.error()) {
           <p class="note warn"><ion-icon name="cloud-offline-outline" />{{ data.error() }}</p>
         } @else if (native && data.source() === 'incluido') {
@@ -54,35 +56,37 @@ import { ContaResumoComponent } from '../ui/conta-resumo.component';
               <ion-toggle [ngModel]="!settings.disabled().has(s.id)" (ngModelChange)="settings.setStoreEnabled(s.id, $event)">
                 <div class="strong">{{ s.name }}</div>
                 <div class="small muted wrap-text">
-                  {{ s.offerCount }} ofertas · dados de {{ when(s.updatedAt) }}
+                  Dados de {{ when(s.updatedAt) }}
                   @if (s.validTo) {
                     · folheto até {{ ddmm(s.validTo) }}
                   }
+                  @if (s.status !== 'ok' || data.failedStores().includes(s.id)) {
+                    · <span class="warn-text">{{ statusLabel(s) }}</span>
+                  }
                 </div>
               </ion-toggle>
-              <span slot="end" class="pill" [class.good]="s.status === 'ok'" [class.warn]="s.status !== 'ok'">{{ statusLabel(s) }}</span>
             </ion-item>
+            @if (s.cardName && !settings.disabled().has(s.id)) {
+              <ion-item class="sub">
+                <ion-toggle [ngModel]="settings.hasCard(s.id)" (ngModelChange)="settings.setCard(s.id, $event)">
+                  <div class="small">Tenho {{ s.cardName }}</div>
+                </ion-toggle>
+              </ion-item>
+            }
             @if (s.lastError) {
               <p class="err muted tiny">A última atualização falhou ({{ when(s.lastAttemptAt) }}). Mostramos os dados anteriores.</p>
             }
           }
+          @for (s of unavailable(); track s.id) {
+            <ion-item>
+              <ion-label class="ion-text-wrap">
+                <div class="strong">{{ s.name }}</div>
+                <div class="small muted">{{ s.note ?? 'Ainda sem dados.' }}</div>
+              </ion-label>
+              <span slot="end" class="small muted">Indisponível</span>
+            </ion-item>
+          }
         </ion-list>
-
-        @if (unavailable().length) {
-          <ion-list-header>Sem dados</ion-list-header>
-          <ion-list>
-            @for (s of unavailable(); track s.id) {
-              <ion-item>
-                <ion-label class="ion-text-wrap">
-                  <div class="strong">{{ s.name }}</div>
-                  <div class="small muted">{{ s.note ?? 'Ainda sem dados.' }}</div>
-                </ion-label>
-                <span slot="end" class="pill warn">Indisponível</span>
-              </ion-item>
-            }
-          </ion-list>
-        }
-
         <div class="reload">
           <ion-button fill="outline" (click)="data.load(true)" [disabled]="data.state() === 'loading'">
             @if (data.state() === 'loading') {
@@ -94,46 +98,76 @@ import { ContaResumoComponent } from '../ui/conta-resumo.component';
           </ion-button>
         </div>
 
-        <ion-list-header>Cartões de cliente</ion-list-header>
-        <p class="muted small pad">Os preços "com cartão" só contam nas lojas onde tens cartão.</p>
+        <ion-list-header>Preferências</ion-list-header>
         <ion-list>
-          @for (s of withCards(); track s.id) {
-            <ion-item>
-              <ion-toggle [ngModel]="settings.hasCard(s.id)" (ngModelChange)="settings.setCard(s.id, $event)">Tenho {{ s.cardName }}</ion-toggle>
-            </ion-item>
-          }
           <ion-item>
-            <ion-toggle [ngModel]="settings.settings().countVouchers" (ngModelChange)="settings.update({ countVouchers: $event })">
-              <div>Contar vales como desconto</div>
-              <div class="small muted wrap-text">Descontos em cartão/vale só se recebem depois. Por defeito não entram no preço.</div>
-            </ion-toggle>
+            <ion-icon slot="start" name="calendar-outline" aria-hidden="true" />
+            <ion-label class="ion-text-wrap">
+              <div>Semana</div>
+              <div class="small muted">Que folhetos usar nas ofertas e no cesto.</div>
+            </ion-label>
           </ion-item>
-        </ion-list>
-
-        <ion-list-header>Comparação</ion-list-header>
-        <ion-list>
+          <ion-segment class="seg" [value]="settings.week()" (ionChange)="settings.update({ week: $any($event.detail.value) })">
+            <ion-segment-button value="esta"><ion-label>Esta semana</ion-label></ion-segment-button>
+            <ion-segment-button value="proxima"><ion-label>Próxima</ion-label></ion-segment-button>
+          </ion-segment>
           <ion-item>
+            <ion-icon slot="start" name="storefront-outline" aria-hidden="true" />
             <ion-input label="Custo de ir a mais uma loja (€)" labelPlacement="stacked" type="text" inputmode="decimal"
+              helperText="Tempo e deslocação. Conta ao repartir o cesto."
               [ngModel]="settings.settings().extraStoreCost" (ngModelChange)="setCost($event)" />
           </ion-item>
           @if (costError(); as e) {
             <p class="field-error" role="alert">{{ e }}</p>
           }
           <ion-item>
-            <ion-input label="Embalagem máxima nos itens gerais (× a normal)" labelPlacement="stacked" type="text" inputmode="decimal"
-              [ngModel]="settings.settings().sizeFactor" (ngModelChange)="setFactor($event)" helperText="Evita escolher, por exemplo, um saco de 10 kg quando o normal é 1 kg." />
+            <ion-icon slot="start" name="ticket-outline" aria-hidden="true" />
+            <ion-toggle [ngModel]="settings.settings().countVouchers" (ngModelChange)="settings.update({ countVouchers: $event })">
+              <div>Contar vales como desconto</div>
+              <div class="small muted wrap-text">Descontos em vale só se recebem depois.</div>
+            </ion-toggle>
           </ion-item>
-          @if (factorError(); as e) {
-            <p class="field-error" role="alert">{{ e }}</p>
-          }
+          <ion-item>
+            <ion-icon slot="start" name="contrast-outline" aria-hidden="true" />
+            <ion-label class="ion-text-wrap">
+              <div>Tema</div>
+              <div class="small muted">Claro, escuro ou como o telemóvel.</div>
+            </ion-label>
+          </ion-item>
+          <ion-segment class="seg" [value]="settings.settings().theme" (ionChange)="setTheme($any($event.detail.value))">
+            <ion-segment-button value="sistema"><ion-label>Sistema</ion-label></ion-segment-button>
+            <ion-segment-button value="claro"><ion-label>Claro</ion-label></ion-segment-button>
+            <ion-segment-button value="escuro"><ion-label>Escuro</ion-label></ion-segment-button>
+          </ion-segment>
+          <details class="more">
+            <summary>Mais opções…</summary>
+            <ion-item>
+              <ion-input label="Embalagem máxima nos artigos gerais (× a normal)" labelPlacement="stacked" type="text" inputmode="decimal"
+                [ngModel]="settings.settings().sizeFactor" (ngModelChange)="setFactor($event)" helperText="Evita escolher, por exemplo, um saco de 10 kg quando o normal é 1 kg." />
+            </ion-item>
+            @if (factorError(); as e) {
+              <p class="field-error" role="alert">{{ e }}</p>
+            }
+          </details>
         </ion-list>
 
-        <ion-list-header>Aspeto</ion-list-header>
-        <ion-segment class="theme" [value]="settings.settings().theme" (ionChange)="setTheme($any($event.detail.value))">
-          <ion-segment-button value="sistema"><ion-label>Sistema</ion-label></ion-segment-button>
-          <ion-segment-button value="claro"><ion-label>Claro</ion-label></ion-segment-button>
-          <ion-segment-button value="escuro"><ion-label>Escuro</ion-label></ion-segment-button>
-        </ion-segment>
+        <ion-list-header>Ajuda</ion-list-header>
+        <ion-list>
+          <ion-item button detail="true" (click)="help()">
+            <ion-icon slot="start" name="help-circle-outline" aria-hidden="true" />
+            <ion-label class="ion-text-wrap">
+              <div>Como funciona</div>
+              <div class="small muted">Volta a ver a apresentação de 3 passos.</div>
+            </ion-label>
+          </ion-item>
+        </ion-list>
+        <p class="muted tiny pad">
+          Os dados vêm dos folhetos e lojas online públicos, atualizados algumas vezes por semana.
+          Os preços podem variar em cada loja. Uso pessoal.
+          @if (data.index(); as idx) {
+            Índice de {{ when(idx.generatedAt) }}.
+          }
+        </p>
 
         @if (auth.enabled) {
           <ion-list-header>Diagnóstico</ion-list-header>
@@ -151,13 +185,7 @@ import { ContaResumoComponent } from '../ui/conta-resumo.component';
           }
         }
 
-        <p class="muted tiny pad about">
-          Os dados vêm dos folhetos e lojas online públicos, atualizados automaticamente algumas vezes por semana.
-          Os preços podem variar em cada loja física. Uso pessoal.
-          @if (data.index(); as idx) {
-            <br />Índice gerado a {{ when(idx.generatedAt) }}.
-          }
-        </p>
+        <app-conta-resumo part="fim" />
       </div>
     </ion-content>
   `,
@@ -166,8 +194,11 @@ import { ContaResumoComponent } from '../ui/conta-resumo.component';
     .wrap-text { white-space: normal; }
     .err { padding: 0 16px 8px; margin: 0; }
     .reload { padding: 12px 16px; }
-    .theme { margin: 4px 16px 12px; width: auto; }
-    .about { margin-top: 20px; }
+    .seg { margin: 0 16px 12px; width: auto; }
+    .sub { --padding-start: 32px; }
+    .warn-text { color: var(--ion-color-warning-shade); }
+    .more { margin: 4px 0 8px; }
+    .more summary { min-height: 44px; display: flex; align-items: center; padding: 0 16px; cursor: pointer; color: var(--ion-color-medium-shade); }
     .diag { padding: 0 16px; }
     .diag p { margin: 0 0 6px; }
     .diag pre { white-space: pre-wrap; word-break: break-word; user-select: text; font-size: 0.8rem; margin: 0; padding: 8px; border-radius: 8px; background: var(--cesto-soft); }
@@ -181,6 +212,12 @@ export class ContaPage {
   protected readonly ddmm = ddmm;
   protected readonly auth = inject(AuthService);
   private readonly toast = inject(ToastController);
+  private readonly router = inject(Router);
+
+  /** Mostra outra vez a apresentação. */
+  protected help(): void {
+    void this.router.navigateByUrl('/bem-vindo');
+  }
 
   protected async copy(text: string): Promise<void> {
     try {

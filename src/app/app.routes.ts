@@ -13,17 +13,19 @@ export const routes: Routes = [
     component: TabsPage,
     canActivate: [welcomeGuard],
     children: [
-      { path: 'lista', canActivate: [authGuard], loadComponent: () => import('./pages/lista.page').then((m) => m.ListaPage) },
-      { path: 'poupar', canActivate: [authGuard], loadComponent: () => import('./pages/comparar.page').then((m) => m.CompararPage) },
-      { path: 'ofertas', loadComponent: () => import('./pages/destaques.page').then((m) => m.DestaquesPage) },
+      { path: 'ofertas', loadComponent: () => import('./pages/ofertas.page').then((m) => m.OfertasPage) },
+      { path: 'ofertas/seccao/:id', loadComponent: () => import('./pages/ofertas-seccao.page').then((m) => m.OfertasSeccaoPage) },
+      { path: 'cesto', canActivate: [authGuard], loadComponent: () => import('./pages/cesto.page').then((m) => m.CestoPage) },
       { path: 'conta', loadComponent: () => import('./pages/conta.page').then((m) => m.ContaPage) },
       { path: 'conta/familia', canActivate: [authGuard], loadComponent: () => import('./pages/familia.page').then((m) => m.FamiliaPage) },
-      // nomes antigos
-      { path: 'comparar', redirectTo: 'poupar', pathMatch: 'full' },
+      // nomes antigos (links e atalhos guardados continuam a funcionar)
+      { path: 'lista', redirectTo: 'cesto', pathMatch: 'full' },
+      { path: 'poupar', redirectTo: 'cesto', pathMatch: 'full' },
+      { path: 'comparar', redirectTo: 'cesto', pathMatch: 'full' },
       { path: 'destaques', redirectTo: 'ofertas', pathMatch: 'full' },
       { path: 'lojas', redirectTo: 'conta', pathMatch: 'full' },
-      { path: '', redirectTo: 'lista', pathMatch: 'full' },
+      { path: '', redirectTo: 'ofertas', pathMatch: 'full' },
     ],
   },
-  { path: '**', redirectTo: 'lista' },
+  { path: '**', redirectTo: 'ofertas' },
 ];

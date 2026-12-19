@@ -4,10 +4,10 @@ import { IonButton, IonContent, IonIcon } from '@ionic/angular';
 import { AuthService } from '../core/auth.service';
 
 const STEPS = [
-  { icon: 'list-outline', title: 'Faz a lista', text: 'Escreve o que precisas: “leite”, “pizza”, “batata 3 kg”. Pode ser qualquer marca ou um produto concreto.' },
-  { icon: 'wallet-outline', title: 'Vê onde sai mais barato', text: 'O Cesto compara os folhetos do Aldi, Auchan, Continente, Lidl e Pingo Doce e diz-te se compensa ir a duas lojas.' },
-  { icon: 'people-outline', title: 'Partilha com a família', text: 'Com uma conta, as listas ficam guardadas e quem vive contigo vê e marca os mesmos itens, em tempo real.' },
-];
+  { icon: 'pricetag-outline', title: 'Vê as promoções da semana', text: 'Os folhetos dos supermercados, por secções e comparados entre lojas.' },
+  { icon: 'basket-outline', title: 'Adiciona ao cesto o que queres', text: 'Um toque em “Adicionar ao cesto”. Também podes escrever outros artigos.' },
+  { icon: 'storefront-outline', title: 'Vê onde comprar mais barato', text: 'O cesto diz-te o total e em que lojas compensa comprar.' },
+]
 
 /** Primeiro uso: 3 ecrãs curtos. */
 @Component({
@@ -29,16 +29,14 @@ const STEPS = [
         </div>
         <div class="actions">
           @if (last()) {
-            <ion-button expand="block" (click)="finish(auth.enabled && !auth.signedIn() ? '/criar-conta' : '/lista')">
-              {{ auth.enabled && !auth.signedIn() ? 'Criar a minha conta' : 'Começar a minha lista' }}
-            </ion-button>
+            <ion-button expand="block" (click)="finish('/ofertas')">Ver as ofertas</ion-button>
             @if (auth.enabled && !auth.signedIn()) {
+              <ion-button expand="block" fill="outline" (click)="finish('/criar-conta')">Criar conta</ion-button>
               <ion-button expand="block" fill="clear" (click)="finish('/entrar')">Já tenho conta</ion-button>
-              <ion-button expand="block" fill="clear" (click)="finish('/ofertas')">Só ver as ofertas</ion-button>
             }
           } @else {
             <ion-button expand="block" (click)="i.set(i() + 1)">Seguinte</ion-button>
-            <ion-button expand="block" fill="clear" (click)="i.set(steps.length - 1)">Saltar</ion-button>
+            <ion-button expand="block" fill="clear" (click)="finish('/ofertas')">Saltar</ion-button>
           }
         </div>
       </div>

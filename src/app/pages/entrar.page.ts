@@ -140,7 +140,7 @@ export class EntrarPage {
     // quem já entrou não precisa do "Bem-vindo"
     localStorage.setItem('cesto.bem-vindo', '1');
     const v = this.route.snapshot.queryParamMap.get('voltar');
-    await this.router.navigateByUrl(v && v.startsWith('/') ? v : '/lista', { replaceUrl: true });
+    await this.router.navigateByUrl(v && v.startsWith('/') ? v : '/cesto', { replaceUrl: true });
   }
 
   protected async submit(): Promise<void> {

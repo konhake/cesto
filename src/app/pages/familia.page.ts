@@ -349,7 +349,7 @@ export class FamiliaPage {
           ? `Plano terminado.${r.copied ? ` Levaste ${r.copied} ${r.copied === 1 ? 'lista' : 'listas'}.` : ''}`
           : `Saíste do plano.${r.copied ? ` Levaste ${r.copied} ${r.copied === 1 ? 'lista' : 'listas'}.` : ''}`,
       );
-      await this.router.navigateByUrl('/lista');
+      await this.router.navigateByUrl('/cesto');
     } catch (e) {
       console.error('Cesto: sair do plano', e);
       this.leaveError.set(`Não foi possível terminar a saída. ${e instanceof FamilyError ? e.message : authMessage(e)} Nada se perdeu: podes repetir.`);

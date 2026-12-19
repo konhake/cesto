@@ -37,6 +37,24 @@ import {
   timeOutline,
   trashOutline,
   warningOutline,
+  archiveOutline,
+  calendarOutline,
+  contrastOutline,
+  ticketOutline,
+  fileTrayFullOutline,
+  trendingDownOutline,
+  nutritionOutline,
+  restaurantOutline,
+  fishOutline,
+  pizzaOutline,
+  eggOutline,
+  cafeOutline,
+  wineOutline,
+  snowOutline,
+  sparklesOutline,
+  pricetagsOutline,
+  chevronBackOutline,
+  arrowBackOutline,
 } from 'ionicons/icons';
 import { AuthService } from './core/auth.service';
 import { DataService } from './core/data.service';
@@ -52,6 +70,7 @@ import { SettingsService } from './core/settings.service';
 export class App {
   constructor() {
     addIcons({
+      calendarOutline, ticketOutline, contrastOutline, archiveOutline, fileTrayFullOutline, trendingDownOutline, nutritionOutline, restaurantOutline, fishOutline, pizzaOutline, eggOutline, cafeOutline, wineOutline, snowOutline, sparklesOutline, pricetagsOutline, chevronBackOutline, arrowBackOutline,
       addOutline, alertCircleOutline, arrowUndoOutline, basketOutline, cardOutline, checkmarkCircle, checkmarkOutline,
       chevronForwardOutline, closeOutline, cloudDownloadOutline, cloudOfflineOutline, createOutline, documentTextOutline,
       ellipsisVertical, gitCompareOutline, informationCircleOutline, listOutline, pricetagOutline, refreshOutline, removeOutline,

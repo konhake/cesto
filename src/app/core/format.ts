@@ -31,8 +31,14 @@ export function baseUnit(unit: Unit | null): 'kg' | 'l' | 'un' {
 /** "500 g", "1,5 l", "6 un" */
 export function qty(o: Pick<Offer, 'quantityValue' | 'unit'>): string {
   if (o.quantityValue == null || !o.unit) return '';
-  const v = String(o.quantityValue).replace('.', ',');
-  return `${v} ${o.unit}`;
+  let v = o.quantityValue;
+  let u: string = o.unit;
+  // 1000 g → 1 kg; 1500 ml → 1,5 L
+  if ((u === 'g' || u === 'ml') && v >= 1000) {
+    v = v / 1000;
+    u = u === 'g' ? 'kg' : 'L';
+  } else if (u === 'l') u = 'L';
+  return `${String(Math.round(v * 1000) / 1000).replace('.', ',')} ${u}`;
 }
 
 /** "7,97 €/kg" */
@@ -51,9 +57,9 @@ export function promoLabel(o: Offer): string | null {
   if (!p) return null;
   switch (p.type) {
     case 'multibuy':
-      return `Leve ${p.buy} pague ${p.pay}`;
+      return `Leve ${p.buy}, pague ${p.pay}`;
     case 'nthPercent':
-      return `${p.n}.ª un. -${p.value}%`;
+      return `${p.n}.ª unidade a -${p.value}%`;
     case 'voucher':
       return `${eur(p.value)} em vale`;
     case 'percent':

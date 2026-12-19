@@ -260,3 +260,7 @@ ion-searchbar.wide {
 }
 .sk-line { height: 14px; margin: 10px 16px; }
 .sk-card { height: 72px; margin: 10px 12px; border-radius: 14px; }
+
+/* Botões em minúsculas normais: tom calmo. */
+ion-button { text-transform: none; letter-spacing: normal; }
+ion-segment-button { text-transform: none; letter-spacing: normal; }

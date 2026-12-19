@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AlertController, IonButton, IonIcon, IonItem, IonLabel, IonList, IonListHeader, ToastController } from '@ionic/angular';
 import { authMessage } from '../../../shared/auth-errors';
@@ -11,7 +11,15 @@ import { ListsService, readLocalLists } from '../core/lists.service';
   selector: 'app-conta-resumo',
   imports: [RouterLink, IonList, IonListHeader, IonItem, IonLabel, IonButton, IonIcon],
   template: `
-    <ion-list-header>Conta</ion-list-header>
+    @if (part() === 'fim') {
+      @if (auth.enabled && auth.signedIn()) {
+        <div class="row pad">
+          <ion-button fill="outline" (click)="signOut()">Terminar sessão</ion-button>
+          <ion-button fill="clear" color="danger" (click)="deleteAccount()" [disabled]="busy()">Apagar conta</ion-button>
+        </div>
+      }
+    } @else {
+    <ion-list-header>Perfil</ion-list-header>
     @if (!auth.enabled) {
       <p class="note pad">As contas ainda não estão configuradas: as listas ficam só neste dispositivo.</p>
     } @else if (!auth.signedIn()) {
@@ -52,10 +60,7 @@ import { ListsService, readLocalLists } from '../core/lists.service';
           </ion-item>
         }
       </ion-list>
-      <div class="row pad">
-        <ion-button fill="outline" (click)="signOut()">Terminar sessão</ion-button>
-        <ion-button fill="clear" color="danger" (click)="deleteAccount()" [disabled]="busy()">Apagar conta</ion-button>
-      </div>
+    }
     }
   `,
   styles: `
@@ -64,6 +69,8 @@ import { ListsService, readLocalLists } from '../core/lists.service';
   `,
 })
 export class ContaResumoComponent {
+  /** 'topo' = perfil e plano familiar; 'fim' = terminar sessão e apagar conta. */
+  readonly part = input<'topo' | 'fim'>('topo');
   protected readonly auth = inject(AuthService);
   protected readonly family = inject(FamilyService);
   private readonly alert = inject(AlertController);

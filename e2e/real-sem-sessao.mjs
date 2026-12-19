@@ -32,13 +32,13 @@ page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => m.type() === 'error' && !/Failed to load resource|ERR_/.test(m.text()) && errors.push(m.text()));
 const shot = (n) => page.screenshot({ path: join(OUT, `real-${n}.png`) });
 
-await page.goto('http://localhost:4325/#/lista');
+await page.goto('http://localhost:4325/#/cesto');
 await page.waitForURL(/bem-vindo/);
 check(true, 'primeira visita mostra o "Bem-vindo"');
 await page.getByRole('button', { name: 'Seguinte' }).click(); await wait(200);
 await page.getByRole('button', { name: 'Seguinte' }).click(); await wait(200);
-check((await page.getByRole('button', { name: 'Criar a minha conta' }).count()) === 1, '3.º ecrã oferece "Criar a minha conta" (contas ligadas)');
-await page.getByRole('button', { name: 'Criar a minha conta' }).click();
+check((await page.locator('app-bem-vindo').getByRole('button', { name: 'Criar conta' }).count()) === 1, '3.º ecrã oferece "Criar conta" (contas ligadas)');
+await page.locator('app-bem-vindo').getByRole('button', { name: 'Criar conta' }).click();
 await page.waitForURL(/criar-conta/); await wait(600);
 const criar = await page.locator('app-entrar').last().innerText();
 check(/Criar conta/.test(criar) && /Continuar com Google/i.test(criar), 'ecrã "Criar conta" com Google');
@@ -66,14 +66,14 @@ const tech = await page.locator('app-entrar').last().locator('.tech pre').innerT
 check(tech.includes('código: auth/popup-blocked'), 'Detalhes técnicos mostram o código real (auth/popup-blocked)');
 await shot('04-google-erro');
 
-await page.goto('http://localhost:4325/#/lista');
+await page.goto('http://localhost:4325/#/cesto');
 await page.waitForURL(/entrar/);
-check(true, 'sem sessão, a Lista pede para entrar');
+check(true, 'sem sessão, o Cesto pede para entrar');
 await page.goto('http://localhost:4325/#/ofertas');
-await page.locator('app-destaques app-offer-line').first().waitFor({ timeout: 20000 });
+await page.locator('app-ofertas app-group-card').first().waitFor({ timeout: 20000 });
 check(true, 'sem sessão, as Ofertas mostram os folhetos');
-await page.locator('app-destaques .add-btn').first().click();
-await page.locator('ion-toast').filter({ hasText: 'entra na tua conta' }).waitFor({ timeout: 5000 }).then(() => check(true, '"+ Adicionar à lista" sem sessão pede para entrar'), () => check(false, '"+ Adicionar à lista" sem sessão pede para entrar'));
+await page.locator('app-ofertas app-group-card ion-button.add').first().click();
+await page.locator('ion-toast').filter({ hasText: 'entra na tua conta' }).waitFor({ timeout: 5000 }).then(() => check(true, '"Adicionar ao cesto" sem sessão pede para entrar'), () => check(false, '"Adicionar ao cesto" sem sessão pede para entrar'));
 await shot('03-ofertas');
 await page.goto('http://localhost:4325/#/conta'); await wait(800);
 const conta = await page.locator('app-conta').last().innerText();

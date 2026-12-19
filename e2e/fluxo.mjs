@@ -49,103 +49,121 @@ for (const c of combos) {
   const shot = (n) => page.screenshot({ path: join(OUT, `${c.name}-${n}.png`) });
   const tag = `[${c.name}]`;
 
-  await page.goto('http://localhost:4321/#/lista');
-  await page.waitForSelector('app-lista .add ion-input input');
-  await page.waitForFunction(() => document.querySelector('app-lista')?.textContent?.includes('A lista está vazia'));
-  await shot('01-lista-vazia');
+  const toastGone = async () => {
+    await page.waitForTimeout(300);
+    for (const t of await page.locator('ion-toast').all()) await t.evaluate((el) => el.dismiss?.()).catch(() => {});
+    await page.waitForTimeout(300);
+  };
 
-  const input = page.locator('app-lista .add ion-input input');
-  // "Qualquer um, o mais barato" com Enter
-  for (const t of ['2 leite', 'pizza', 'papel higiénico', 'azeite', 'trufas brancas']) {
-    await input.fill(t);
-    await input.press('Enter');
-  }
-  // produto concreto a partir das sugestões
-  await input.fill('bacalhau');
-  const sug = page.locator('app-lista .suggest ion-item').first();
-  await sug.waitFor();
-  const sugText = (await sug.innerText()).split('\n')[0];
-  await sug.click();
+  // 1. Ofertas é a página inicial
+  await page.goto('http://localhost:4321/');
+  await page.waitForSelector('app-ofertas app-group-card');
   await page.waitForTimeout(400);
-  const listText = await page.locator('app-lista ion-content').innerText();
-  check(listText.includes('Escolhido:'), `${tag} produto concreto adicionado (${sugText})`);
-  check(listText.includes('Sem preço nos folhetos') && listText.includes('trufas brancas'), `${tag} item sem preço fica marcado "Sem preço nos folhetos"`);
-  check((listText.match(/Mais barato:/g) ?? []).length >= 3, `${tag} linhas de estado "Mais barato: Loja · preço"`);
-  await shot('02-lista');
+  const home = await page.locator('app-ofertas ion-content').innerText();
+  check(page.url().includes('/ofertas'), `${tag} abre nas Ofertas`);
+  check((await page.locator('ion-tab-button').count()) === 3, `${tag} 3 separadores (Ofertas, Cesto, Conta)`);
+  check(home.includes('Melhores poupanças desta semana'), `${tag} bloco "Melhores poupanças desta semana"`);
+  check((await page.locator('app-ofertas h2.sec').count()) >= 6, `${tag} secções por tipo de produto`);
+  check(/Mais barato no .+: .*€\/(kg|l|un)/.test(home), `${tag} cartões respondem "Mais barato no X: €/kg"`);
+  await shot('01-ofertas');
 
-  // editor de um item "qualquer um"
-  await page.locator('app-lista ion-label[role=button]', { hasText: 'pizza' }).first().click();
+  // 2. + Adicionar ao cesto → folha com loja e quantidade
+  const added = [];
+  const tops = page.locator('#sec-top ~ .row app-group-card:has(article.compared)');
+  const nTop = Math.min(4, await tops.count());
+  for (let i = 0; i < nTop; i++) {
+    const card = tops.nth(i);
+    added.push((await card.locator('.name').innerText()).trim());
+    await card.locator('ion-button.add').click();
+    await page.waitForSelector('app-add-sheet .go');
+    await page.waitForTimeout(500);
+    if (i === 0) {
+      const sheet = await page.locator('app-add-sheet').innerText();
+      check(sheet.includes('Mais barato') && (await page.locator('app-add-sheet .store.on .good-tag').count()) === 1, `${tag} a folha traz a loja mais barata escolhida`);
+      await page.locator('app-add-sheet .qty button').last().click();
+      await page.waitForTimeout(200);
+      const qn = (await page.locator('app-add-sheet .qty .n').innerText()).trim();
+      check(qn === '2', `${tag} quantidade +/− (${qn})`);
+      await shot('02-adicionar');
+    }
+    await page.locator('app-add-sheet .go').click();
+    await page.locator('ion-toast').last().waitFor();
+    const msg = await page.locator('ion-toast').last().evaluate((t) => t.message);
+    if (i === 0) check(msg === 'Adicionado ao cesto', `${tag} aviso "Adicionado ao cesto" com Desfazer`);
+    await toastGone();
+  }
+  check((await tops.first().locator('ion-button.add').innerText()).includes('No cesto'), `${tag} o cartão passa a "No cesto"`);
+
+  // 3. Filtro por loja
+  const chip = page.locator('app-ofertas .chips ion-chip').nth(1);
+  const chipName = (await chip.innerText()).trim();
+  await chip.click();
+  await page.waitForTimeout(400);
+  const filtered = await page.locator('app-ofertas .answer').allInnerTexts();
+  const wrong = filtered.filter((t) => !t.includes(chipName));
+  check(filtered.length > 0 && wrong.length === 0, `${tag} filtro por loja (${chipName}${wrong.length ? ': ' + wrong.slice(0, 2).join(' / ') : ''})`);
+  await page.locator('app-ofertas .chips ion-chip').first().click();
+  await page.waitForTimeout(300);
+
+  // 4. Pesquisa
+  await page.locator('app-ofertas ion-searchbar input').fill('leite');
+  await page.waitForTimeout(700);
+  check((await page.locator('app-ofertas .grid app-group-card').count()) > 0, `${tag} pesquisa "leite" mostra cartões`);
+  await shot('03-pesquisa');
+  await page.locator('app-ofertas ion-searchbar input').fill('');
+  await page.waitForTimeout(300);
+
+  // 5. Cesto: por loja, total e poupança
+  await page.locator('ion-tab-button[tab=cesto]').click();
+  await page.waitForSelector('app-cesto .summary');
+  const input = page.locator('app-cesto .add ion-input input');
+  for (const t of ['azeite', 'trufas brancas']) {
+    await input.fill(t);
+    await page.waitForTimeout(300);
+    await input.press('Enter');
+    await page.waitForTimeout(300);
+  }
+  await page.waitForTimeout(400);
+  const cesto = await page.locator('app-cesto ion-content').innerText();
+  check(/Total: .*€/.test(cesto) && /em \d lojas?/.test(cesto), `${tag} resumo "Total: X em N lojas"`);
+  check((await page.locator('app-cesto .store-head').count()) >= 2, `${tag} itens agrupados por supermercado`);
+  check(cesto.includes('Sem preço nos folhetos') && cesto.includes('trufas brancas') && cesto.includes('fora do total'), `${tag} item sem preço fica fora do total, com aviso`);
+  check(added.every((n) => cesto.includes(n.slice(0, 12))), `${tag} os ${added.length} cartões estão no cesto`);
+  await shot('04-cesto');
+
+  // 6. Editar
+  await page.locator('app-cesto ion-label[role=button]', { hasText: 'azeite' }).first().click();
   await page.waitForSelector('app-item-editor');
   await page.waitForTimeout(500);
   const ed = await page.locator('app-item-editor').innerText();
-  check(ed.includes('Melhor em cada loja'), `${tag} editor mostra o melhor em cada loja`);
-  await shot('03-editor-geral');
+  check((await page.locator('app-item-editor ion-select[label="Loja"]').count()) === 1 && ed.includes('Melhor em cada loja'), `${tag} editor com loja e o melhor em cada loja${ed.includes('Melhor em cada loja') ? '' : ': ' + ed.replace(/\s+/g, ' ').slice(0, 300)}`);
+  await shot('05-editor');
   await page.locator('app-item-editor').getByRole('button', { name: 'Fechar' }).click();
   await page.waitForTimeout(400);
 
-  // Poupar: cartão de resposta + semáforo
-  await page.locator('ion-tab-button[tab=poupar]').click();
-  await page.waitForSelector('app-comparar .answer');
-  await page.waitForTimeout(300);
-  const ans = await page.locator('app-comparar .answer').innerText();
-  check(/Mais barato: .+, .*€/.test(ans), `${tag} Poupar responde "Mais barato: Loja, total" (${ans.split('\n')[0]})`);
-  check(/Faltam?|Sem preço em nenhuma loja/.test(ans), `${tag} o total avisa dos itens que faltam`);
-  check((await page.locator('app-comparar .light[data-light]').count()) === 1, `${tag} semáforo de repartir`);
-  await shot('04-poupar');
-  await page.locator('app-comparar ion-segment-button[value="1"]').click();
-  await page.waitForSelector('app-comparar .card-head');
-  await page.locator('app-comparar .card-head').first().click();
-  await page.waitForTimeout(300);
-  const cmp = await page.locator('app-comparar ion-content').innerText();
-  check(/Faltam?|Tem os/.test(cmp) && cmp.includes('preços de folheto'), `${tag} "Uma loja": totais por loja com cobertura e aviso`);
-  await shot('05-poupar-uma-loja');
-  await page.locator('app-comparar ion-segment-button[value="2"]').click();
-  await page.waitForTimeout(300);
-  const two = await page.locator('app-comparar ion-content').innerText();
-  check(/ \+ /.test(two) || two.includes('não fica mais barato'), `${tag} "Duas lojas": plano repartido ou explicação`);
-  await shot('06-poupar-duas-lojas');
-  await page.locator('app-comparar').getByRole('button', { name: 'Ajuda' }).click();
-  await page.locator('ion-alert').getByText('Como funciona o Poupar').waitFor();
-  check(true, `${tag} ajuda "?" no Poupar`);
-  await page.locator('ion-alert button', { hasText: 'Percebi' }).click();
-  await page.waitForTimeout(300);
-
-  // Ofertas: categorias, ordenar, + Adicionar à lista
-  await page.locator('ion-tab-button[tab=ofertas]').click();
-  await page.waitForSelector('app-destaques app-offer-line');
-  await shot('07-ofertas');
-  await page.locator('app-destaques ion-segment-button[value=preco]').click();
-  await page.waitForTimeout(300);
-  const prices = await page.locator('app-destaques app-offer-line .right .price').evaluateAll((els) => els.slice(0, 5).map((e) => parseFloat(e.textContent.replace(/[^\d,]/g, '').replace(',', '.'))));
-  check(prices.length > 1 && prices.every((p, i) => i === 0 || p >= prices[i - 1]), `${tag} "Mais barato" ordena por preço (${prices.join(' ≤ ')})`);
-  const chip = page.locator('app-destaques .chips ion-chip').nth(1);
-  const catName = (await chip.innerText()).trim();
-  await chip.click();
-  await page.waitForTimeout(300);
-  check((await page.locator('app-destaques app-offer-line').count()) > 0, `${tag} filtro por categoria em chips (${catName})`);
-  await page.locator('app-destaques .chips ion-chip').first().click();
-  await page.waitForTimeout(300);
-  const first = page.locator('app-destaques ion-item').first();
-  const offerName = (await first.locator('.name').innerText()).trim();
-  await first.locator('.add-btn').click();
-  await page.locator('ion-toast').last().waitFor();
-  check((await page.locator('ion-sheet-modal, ion-action-sheet').count()) === 0, `${tag} "+ Adicionar à lista" não abre menus`);
+  // 7. Ver alternativas → repartir
+  await page.locator('app-cesto .alt').click();
+  await page.waitForSelector('app-basket-options .opt');
   await page.waitForTimeout(400);
-  await page.locator('ion-tab-button[tab=lista]').click();
-  await page.waitForTimeout(500);
-  const after = await page.locator('app-lista ion-content').innerText();
-  check(after.includes(offerName.slice(0, 20)), `${tag} oferta adicionada à lista (${offerName})`);
+  const opts = await page.locator('app-basket-options .opt').allInnerTexts();
+  check(opts.length >= 2 && opts.some((o) => o.startsWith('Só no')), `${tag} alternativas lado a lado (${opts.map((o) => o.split('\n')[0]).join(' | ')})`);
+  await shot('06-alternativas');
+  const rep = page.locator('app-basket-options .opt', { hasText: 'Repartir' });
+  const pickRep = (await rep.count()) > 0;
+  await (pickRep ? rep.first() : page.locator('app-basket-options .opt').first()).click();
+  await page.locator('ion-toast').last().waitFor();
+  const t = await page.locator('ion-toast').last().evaluate((el) => el.message);
+  check(/Cesto organizado|Já estava/.test(t), `${tag} escolher ${pickRep ? '"Repartir"' : 'a opção'} muda as lojas (${t})`);
+  await toastGone();
+  await shot('07-cesto-repartido');
 
-  // pesquisa livre
-  await page.locator('ion-tab-button[tab=ofertas]').click();
-  await page.locator('app-destaques ion-searchbar input').fill('leite');
-  await page.waitForTimeout(600);
-  await shot('08-pesquisa');
-
+  // 8. Conta
   await page.locator('ion-tab-button[tab=conta]').click();
   await page.waitForSelector('app-conta ion-toggle');
   await page.waitForTimeout(300);
-  await shot('09-conta');
+  const conta = await page.locator('app-conta ion-content').innerText();
+  check(['Supermercados que uso', 'Preferências', 'Ajuda'].every((h) => conta.includes(h)), `${tag} Conta com Supermercados, Preferências e Ajuda`);
+  await shot('08-conta');
 
   check(errors.length === 0, `${tag} sem erros JavaScript${errors.length ? ': ' + errors.join(' | ') : ''}`);
   await ctx.close();

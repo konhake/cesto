@@ -68,7 +68,7 @@ async function signUp(p, name, email) {
 }
 
 async function addItem(page, t) {
-  const box = page.locator('app-lista .add ion-input input');
+  const box = page.locator('app-cesto .add ion-input input');
   await box.fill(t);
   await box.press('Enter');
   await wait(400);
@@ -76,16 +76,16 @@ async function addItem(page, t) {
 
 // ---------- Ana: primeiro uso, criar conta, lista ----------
 const ana = await person('ana', { mobile: true, theme: 'claro' });
-await ana.page.goto(BASE + '#/lista');
+await ana.page.goto(BASE + '#/cesto');
 await ana.page.waitForURL(/bem-vindo/);
 await ana.shot('01-bem-vindo');
-check((await text(ana.page, 'app-bem-vindo')).includes('Faz a lista'), '[ana] primeiro uso mostra o "Bem-vindo" (1 de 3)');
+check((await text(ana.page, 'app-bem-vindo')).includes('Vê as promoções da semana'), '[ana] primeiro uso mostra o "Bem-vindo" (1 de 3)');
 await ana.page.getByRole('button', { name: 'Seguinte' }).click();
 await wait(200);
 await ana.page.getByRole('button', { name: 'Seguinte' }).click();
 await wait(200);
-check((await text(ana.page, 'app-bem-vindo')).includes('Partilha com a família'), '[ana] 3.º ecrã fala da família');
-await ana.page.getByRole('button', { name: 'Criar a minha conta' }).click();
+check((await text(ana.page, 'app-bem-vindo')).includes('Vê onde comprar mais barato'), '[ana] 3.º ecrã: "Vê onde comprar mais barato"');
+await ana.page.locator('app-bem-vindo').getByRole('button', { name: 'Criar conta' }).click();
 await ana.page.waitForURL(/criar-conta/);
 await wait(600); // deixa acabar a transição do "Bem-vindo"
 await ana.shot('02-criar-conta');
@@ -93,21 +93,21 @@ await ana.page.locator('app-entrar').last().getByRole('button', { name: 'Criar c
 await ana.page.locator('app-entrar').last().getByText('Escreve o teu nome.').waitFor({ timeout: 5000 }).catch(() => {});
 check((await text(ana.page, 'app-entrar')).includes('Escreve o teu nome.'), '[ana] criar conta sem dados: diz o que falta (botão não fica mudo)');
 await signUp(ana, 'Ana', 'ana@example.com');
-await ana.page.waitForURL(/#\/lista/, { timeout: 15000 });
-await ana.page.waitForSelector('app-lista .add ion-input input', { timeout: 15000 });
+await ana.page.waitForURL(/#\/cesto/, { timeout: 15000 });
+await ana.page.waitForSelector('app-cesto .add ion-input input', { timeout: 15000 });
 await ana.shot('03-lista-vazia');
 await addItem(ana.page, '2 leite');
 await addItem(ana.page, 'pão');
-await ana.page.locator('app-lista .add ion-input input').fill('pizza');
+await ana.page.locator('app-cesto .add ion-input input').fill('pizza');
 await wait(500);
 await ana.shot('04-escolher-modo');
-const choose = await text(ana.page, 'app-lista .choose');
+const choose = await text(ana.page, 'app-cesto .choose');
 check(choose.includes('Qualquer um, o mais barato') && choose.includes('Escolher produto'), '[ana] ao escrever, dois botões grandes: "Qualquer um" e "Escolher produto"');
-await ana.page.locator('app-lista .add ion-input input').press('Enter');
+await ana.page.locator('app-cesto .add ion-input input').press('Enter');
 await wait(600);
-let anaList = await text(ana.page, 'app-lista');
+let anaList = await text(ana.page, 'app-cesto');
 check(anaList.includes('leite') && anaList.includes('2 un') && anaList.includes('pizza'), '[ana] itens gravados na conta (leite · 2 un, pão, pizza)');
-check(/Mais barato: \S+/.test(anaList), '[ana] linha de estado "Mais barato: Loja · preço"');
+check(/Total: .*€/.test(anaList) && (await ana.page.locator('app-cesto .store-head').count()) >= 1, '[ana] cesto com total e itens por loja');
 await ana.shot('05-lista');
 
 // ---------- Ana: criar plano familiar e convidar ----------
@@ -142,20 +142,39 @@ check(true, '[rui] o link do convite leva a criar conta e volta ao convite ("Jun
 await rui.page.getByRole('button', { name: 'Juntar-me' }).click();
 const askShare = await rui.page.locator('ion-alert').count();
 if (askShare) await alertButton(rui.page, 'Ficam só minhas').click();
-await rui.page.waitForURL(/#\/lista/, { timeout: 15000 });
-await rui.page.getByText('Lista da família').waitFor({ timeout: 15000 });
-let ruiList = await text(rui.page, 'app-lista');
+await rui.page.waitForURL(/#\/cesto/, { timeout: 15000 });
+await rui.page.getByText('Partilhada com a família').waitFor({ timeout: 15000 });
+let ruiList = await text(rui.page, 'app-cesto');
 check(ruiList.includes('leite') && ruiList.includes('pizza'), '[rui] vê a lista da família da Ana');
 await rui.shot('08-lista-familia');
 
-// ---------- tempo real: o Rui marca o leite, a Ana vê ----------
-await ana.page.goto(BASE + '#/lista');
-await ana.page.waitForSelector('app-lista ion-checkbox');
-await rui.page.locator('app-lista ion-item', { hasText: 'leite' }).first().locator('ion-checkbox').click();
-let seen = false;
+let seen;
+// ---------- Ana adiciona das Ofertas; o Rui vê-o no cesto da família, com as iniciais ----------
+await ana.page.goto(BASE + '#/ofertas');
+const card = ana.page.locator('app-ofertas app-group-card:has(article.compared)').first();
+await card.waitFor({ timeout: 15000 });
+const cardName = (await card.locator('.name').innerText()).trim();
+await card.locator('ion-button.add').click();
+await ana.page.locator('app-add-sheet .go').click();
+await ana.page.locator('ion-toast').filter({ hasText: 'Adicionado ao cesto' }).waitFor({ timeout: 5000 });
+seen = false;
 for (let i = 0; i < 30 && !seen; i++) {
   await wait(300);
-  seen = (await text(ana.page, 'app-lista')).includes('Comprados (1)');
+  seen = (await text(rui.page, 'app-cesto')).includes(cardName.slice(0, 12));
+}
+check(seen, `[rui] vê no cesto da família o que a Ana adicionou nas Ofertas (${cardName})`);
+check((await rui.page.locator('app-cesto .who', { hasText: 'A' }).count()) >= 1, '[rui] cada item mostra as iniciais de quem o adicionou');
+check((await text(rui.page, 'app-cesto')).includes('Partilhada com a família'), '[rui] "Partilhada com a família"');
+await rui.shot('08b-cesto-familia');
+
+// ---------- tempo real: o Rui marca o leite, a Ana vê ----------
+await ana.page.goto(BASE + '#/cesto');
+await ana.page.waitForSelector('app-cesto ion-checkbox');
+await rui.page.locator('app-cesto ion-item', { hasText: 'leite' }).first().locator('ion-checkbox').click();
+seen = false;
+for (let i = 0; i < 30 && !seen; i++) {
+  await wait(300);
+  seen = (await text(ana.page, 'app-cesto')).includes('Comprados (1)');
 }
 check(seen, '[ana] vê em tempo real que o Rui marcou o leite');
 const toastText = await ana.page.locator('ion-toast').evaluateAll((ts) => ts.map((t) => t.message ?? '').join(' | '));
@@ -163,28 +182,28 @@ check(/Rui marcou leite/.test(toastText), `[ana] aviso discreto "Rui marcou leit
 await ana.shot('09-tempo-real');
 
 // edição de um item pelo Rui chega à Ana (campo a campo)
-await rui.page.locator('app-lista ion-label[role=button]', { hasText: 'pão' }).first().click();
+await rui.page.locator('app-cesto ion-label[role=button]', { hasText: 'pão' }).first().click();
 await rui.page.waitForSelector('app-item-editor .amount');
 await rui.page.locator('app-item-editor .amount ion-input input').fill('3');
 await rui.page.getByRole('button', { name: 'Guardar' }).click();
 seen = false;
 for (let i = 0; i < 30 && !seen; i++) {
   await wait(300);
-  seen = (await text(ana.page, 'app-lista')).includes('pão · 3 un');
+  seen = /pão .*3 un/.test(await text(ana.page, 'app-cesto'));
 }
-check(seen, '[ana] vê a edição do Rui ("pão · 3 un")');
+check(seen, '[ana] vê a edição do Rui (pão: 3 un)');
 
 // ---------- Rui rompe a ligação ----------
 await rui.page.goto(BASE + '#/conta/familia');
 await rui.page.getByRole('button', { name: /Romper ligação/ }).click();
 await alertButton(rui.page, 'Romper ligação').click();
-await rui.page.waitForURL(/#\/lista/, { timeout: 15000 });
+await rui.page.waitForURL(/#\/cesto/, { timeout: 15000 });
 await wait(800);
-ruiList = await text(rui.page, 'app-lista');
-check(!ruiList.includes('Lista da família') && !ruiList.includes('Mais barato') && ruiList.includes('A lista está vazia'), '[rui] depois de sair, já não vê a lista da família (fica com a sua, vazia)');
+ruiList = await text(rui.page, 'app-cesto');
+check(!ruiList.includes('Partilhada com a família') && !ruiList.includes('Total:') && ruiList.includes('O teu cesto está vazio'), '[rui] depois de sair, já não vê a lista da família (fica com a sua, vazia)');
 await rui.shot('10-depois-de-sair');
-anaList = await text(ana.page, 'app-lista');
-check(anaList.includes('Mais barato') && anaList.includes('Lista da família'), '[ana] continua com a lista da família');
+anaList = await text(ana.page, 'app-cesto');
+check(anaList.includes('Total:') && anaList.includes('Partilhada com a família'), '[ana] continua com a lista da família');
 await ana.page.goto(BASE + '#/conta/familia');
 await ana.page.getByText('Quem está no plano (1 de 6)').waitFor({ timeout: 15000 });
 check(true, '[ana] o plano passou a ter 1 pessoa');
@@ -192,10 +211,10 @@ check(true, '[ana] o plano passou a ter 1 pessoa');
 // ---------- Ana rompe a ligação (sozinha: o plano acaba e leva as listas) ----------
 await ana.page.getByRole('button', { name: /Romper ligação/ }).click();
 await alertButton(ana.page, 'Romper ligação').click();
-await ana.page.waitForURL(/#\/lista/, { timeout: 15000 });
+await ana.page.waitForURL(/#\/cesto/, { timeout: 15000 });
 await wait(1000);
-anaList = await text(ana.page, 'app-lista');
-check(anaList.includes('pizza') && anaList.includes('3 un') && anaList.includes('leite') && !anaList.includes('Lista da família'), '[ana] plano terminado: fica com uma cópia pessoal da lista');
+anaList = await text(ana.page, 'app-cesto');
+check(anaList.includes('pizza') && anaList.includes('3 un') && anaList.includes('leite') && !anaList.includes('Partilhada com a família'), '[ana] plano terminado: fica com uma cópia pessoal da lista');
 await ana.shot('11-ana-sozinha');
 
 // ---------- Conta: terminar sessão; ofertas sem conta ----------
@@ -203,14 +222,14 @@ await ana.page.goto(BASE + '#/conta');
 await ana.page.getByRole('button', { name: 'Terminar sessão' }).click();
 await ana.page.waitForURL(/ofertas/);
 check((await text(ana.page)).length > 0, '[ana] sem sessão, as Ofertas continuam visíveis');
-await ana.page.locator('app-destaques .add-btn').first().waitFor({ timeout: 15000 });
-await ana.page.locator('app-destaques .add-btn').first().click();
+await ana.page.locator('app-ofertas app-group-card ion-button.add').first().waitFor({ timeout: 15000 });
+await ana.page.locator('app-ofertas app-group-card ion-button.add').first().click();
 await ana.page.locator('ion-toast').filter({ hasText: 'entra na tua conta' }).waitFor({ timeout: 5000 }).then(() => true, () => false)
-  .then((ok) => check(ok, '[ana] sem sessão, "+ Adicionar à lista" explica que é preciso entrar'));
+  .then((ok) => check(ok, '[ana] sem sessão, "Adicionar ao cesto" explica que é preciso entrar'));
 await ana.shot('12-ofertas-sem-conta');
-await ana.page.goto(BASE + '#/lista');
+await ana.page.goto(BASE + '#/cesto');
 await ana.page.waitForURL(/entrar/);
-check(true, '[ana] sem sessão, a Lista pede para entrar');
+check(true, '[ana] sem sessão, o Cesto pede para entrar');
 await ana.page.locator('app-entrar').last().locator('ion-input').nth(0).locator('input').fill('ana@example.com');
 await ana.page.locator('app-entrar').last().locator('ion-input').nth(1).locator('input').fill('errada-123');
 await ana.page.locator('app-entrar').last().getByRole('button', { name: 'Entrar', exact: true }).click();

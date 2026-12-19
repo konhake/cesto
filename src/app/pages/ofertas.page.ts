@@ -1,0 +1,166 @@
+import { Component, computed, inject, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { IonButton, IonChip, IonContent, IonHeader, IonIcon, IonSearchbar, IonTitle, IonToolbar } from '@ionic/angular';
+import type { ProductGroup } from '../../../shared/product-grouping';
+import { SECTIONS } from '../../../shared/product-grouping';
+import { searchOffers } from '../../../shared/search';
+import { CompareService } from '../core/compare.service';
+import { DataService } from '../core/data.service';
+import { ddmm } from '../core/format';
+import { ListsService } from '../core/lists.service';
+import { OffersService } from '../core/offers.service';
+import { GroupCardComponent } from '../ui/group-card.component';
+
+const PER_SECTION = 8;
+
+/** Página inicial: as promoções da semana, por secções, comparadas entre lojas. */
+@Component({
+  selector: 'app-ofertas',
+  imports: [RouterLink, GroupCardComponent, IonHeader, IonToolbar, IonTitle, IonContent, IonSearchbar, IonChip, IonButton, IonIcon],
+  template: `
+    <ion-header>
+      <ion-toolbar>
+        <ion-title>Ofertas</ion-title>
+      </ion-toolbar>
+      <ion-toolbar>
+        <ion-searchbar class="wide" placeholder="Procura um produto…" [value]="query()" (ionInput)="query.set($any($event.target).value ?? '')" [debounce]="250" />
+      </ion-toolbar>
+    </ion-header>
+    <ion-content>
+      <div class="wrap">
+        <div class="chips" role="group" aria-label="Lojas">
+          <ion-chip [outline]="offers.picked() !== null" (click)="offers.picked.set(null)">Todas as lojas</ion-chip>
+          @for (id of compare.storeIds(); track id) {
+            <ion-chip [outline]="offers.picked() === null || !offers.isPicked(id)" (click)="offers.toggleStore(id)">{{ data.storeName(id) }}</ion-chip>
+          }
+        </div>
+        @for (s of offers.stale(); track s.id) {
+          <p class="stale">{{ s.name }}: dados de {{ ddmm(s.updatedAt) }}</p>
+        }
+
+        @if (query().trim().length >= 2) {
+          @if (found().didYouMean; as dym) {
+            <p class="note pad">Não encontrei “{{ query().trim() }}”. A mostrar “{{ dym }}”.</p>
+          }
+          @if (foundGroups().length) {
+            <div class="grid">
+              @for (g of foundGroups().slice(0, 60); track g.key) {
+                <app-group-card [group]="g" [inCart]="offers.inCart(g)" (add)="offers.add(g)" (variants)="offers.variants(g)" (openCart)="goCart()" />
+              }
+            </div>
+          } @else {
+            <div class="empty">
+              <ion-icon name="search-outline" />
+              <h2>Não está em promoção</h2>
+              <p>“{{ query().trim() }}” não aparece nos folhetos desta semana.</p>
+              <ion-button (click)="addFree()"><ion-icon slot="start" name="add-outline" />Pôr no cesto na mesma</ion-button>
+            </div>
+          }
+        } @else if (data.state() === 'error' && !offers.groups().length) {
+          <div class="empty">
+            <ion-icon name="cloud-offline-outline" />
+            <h2>Sem folhetos por agora</h2>
+            <p>{{ data.error() }}</p>
+            <ion-button (click)="data.load(true)">Tentar de novo</ion-button>
+          </div>
+        } @else if (data.state() !== 'ready') {
+          <div aria-busy="true" aria-label="A carregar as ofertas">
+            <span class="skeleton sk-line" style="width: 55%"></span>
+            <div class="row">
+              @for (n of [1, 2, 3]; track n) {
+                <span class="skeleton sk-tile"></span>
+              }
+            </div>
+            <span class="skeleton sk-line" style="width: 40%"></span>
+            <div class="row">
+              @for (n of [1, 2, 3]; track n) {
+                <span class="skeleton sk-tile"></span>
+              }
+            </div>
+          </div>
+        } @else {
+          @if (offers.top().length) {
+            <section aria-labelledby="sec-top">
+              <h2 class="sec" id="sec-top"><ion-icon name="trending-down-outline" aria-hidden="true" />Melhores poupanças desta semana</h2>
+              <div class="row">
+                @for (g of offers.top(); track g.key) {
+                  <app-group-card class="tile" [group]="g" [inCart]="offers.inCart(g)" (add)="offers.add(g)" (variants)="offers.variants(g)" (openCart)="goCart()" />
+                }
+              </div>
+            </section>
+          }
+
+          @for (s of sections; track s.id) {
+            @let list = offers.bySection().get(s.id) ?? [];
+            <section [attr.aria-labelledby]="'sec-' + s.id">
+              <div class="sec-head">
+                <h2 class="sec" [id]="'sec-' + s.id"><ion-icon [name]="s.icon" aria-hidden="true" />{{ s.label }}</h2>
+                @if (list.length > perSection) {
+                  <a class="all" [routerLink]="['/ofertas/seccao', s.id]">Ver tudo ({{ list.length }})</a>
+                }
+              </div>
+              @if (list.length) {
+                <div class="row">
+                  @for (g of list.slice(0, perSection); track g.key) {
+                    <app-group-card class="tile" [group]="g" [inCart]="offers.inCart(g)" (add)="offers.add(g)" (variants)="offers.variants(g)" (openCart)="goCart()" />
+                  }
+                </div>
+              } @else {
+                <p class="muted small pad">Sem promoções nesta secção{{ offers.picked() ? ' nas lojas escolhidas' : '' }}.</p>
+              }
+            </section>
+          }
+        }
+      </div>
+    </ion-content>
+  `,
+  styles: `
+    .pad { padding: 4px 16px; margin: 0; }
+    .chips { padding: 8px 10px 0; overflow-x: auto; white-space: nowrap; }
+    .chips ion-chip { min-height: 36px; }
+    .stale { margin: 4px 16px 0; font-size: 0.85rem; color: var(--cesto-muted); }
+    section { margin-top: 18px; }
+    .sec-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-right: 16px; }
+    .sec { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0 16px; font-size: 1.2rem; font-weight: 700; }
+    .sec ion-icon { color: var(--cesto-muted); }
+    .all { color: var(--ion-color-primary); font-size: 0.9rem; min-height: 44px; display: inline-flex; align-items: center; white-space: nowrap; }
+    .row { display: grid; align-items: start; grid-auto-flow: column; grid-auto-columns: min(300px, 84%); gap: 12px; overflow-x: auto; padding: 10px 16px 6px; scroll-snap-type: x mandatory; scroll-padding: 16px; }
+    .row > * { scroll-snap-align: start; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; padding: 12px 16px; }
+    .sk-tile { height: 260px; border-radius: 18px; }
+  `,
+})
+export class OfertasPage {
+  protected readonly offers = inject(OffersService);
+  protected readonly compare = inject(CompareService);
+  protected readonly data = inject(DataService);
+  private readonly lists = inject(ListsService);
+  private readonly router = inject(Router);
+  protected readonly sections = SECTIONS;
+  protected readonly perSection = PER_SECTION;
+  protected readonly ddmm = ddmm;
+
+  protected readonly query = signal('');
+  protected readonly found = computed(() => {
+    const ids = new Set(this.offers.storeIds());
+    return searchOffers(this.query(), this.compare.validOffers().filter((o) => ids.has(o.storeId)), 200);
+  });
+  protected readonly foundGroups = computed<ProductGroup[]>(() => this.offers.groupsFor(this.found().offers));
+
+  protected goCart(): void {
+    void this.router.navigateByUrl('/cesto');
+  }
+
+  /** Sem resultados: põe no cesto como texto, sem preço. */
+  protected async addFree(): Promise<void> {
+    const name = this.query().trim();
+    if (!name) return;
+    if (this.lists.mode() === 'off') {
+      await this.router.navigate(['/entrar'], { queryParams: { voltar: '/ofertas' } });
+      return;
+    }
+    this.lists.addItem({ name });
+    this.query.set('');
+    await this.router.navigateByUrl('/cesto');
+  }
+}

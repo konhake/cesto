@@ -39,7 +39,7 @@ import { ListsService } from '../core/lists.service';
               }
               Juntar-me
             </ion-button>
-            <ion-button expand="block" fill="clear" (click)="router.navigateByUrl('/lista')" [disabled]="busy()">Agora não</ion-button>
+            <ion-button expand="block" fill="clear" (click)="router.navigateByUrl('/cesto')" [disabled]="busy()">Agora não</ion-button>
           </div>
         }
       </div>
@@ -85,7 +85,7 @@ export class ConvitePage implements OnInit {
     try {
       await this.family.join(inv, ids);
       await (await this.toast.create({ message: `Entraste no plano “${inv.familyName}”.`, duration: 3000 })).present();
-      await this.router.navigateByUrl('/lista', { replaceUrl: true });
+      await this.router.navigateByUrl('/cesto', { replaceUrl: true });
     } catch (e) {
       this.error.set(e instanceof FamilyError ? e.message : authMessage(e));
     } finally {

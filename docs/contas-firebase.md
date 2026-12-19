@@ -65,7 +65,7 @@ Correm nos emuladores locais do Firebase, sem tocar no projeto real. O Java vem 
 |---|---|
 | `npm run test:rules` | 26 casos: o que cada pessoa pode e não pode ler/escrever |
 | `npm run e2e:contas` | duas contas `@example.com` (telemóvel claro + desktop escuro): criar conta, lista, plano familiar, convite, tempo real, romper ligação |
-| `npm run test:logic` | lógica pura: pesquisa, editor, convites, plano familiar com um repositório falso, Poupar |
+| `npm run test:logic` | lógica pura: pesquisa, editor, convites, plano familiar com um repositório falso, agrupamento de ofertas e cesto |
 
 ## 5. Lista para testar à mão no Rules Playground
 

@@ -54,7 +54,7 @@ No telemóvel, abre o endereço no Chrome e escolhe **Adicionar ao ecrã princip
 shared/      modelo Offer, quantidades, €/kg, categorias, promoções e algoritmo de comparação (usado pela app e pelo scraper)
 scraper/     um módulo por loja (StoreScraper), HTTP com robots.txt/rate limit/cache, run.ts
 public/data/ index.json + <loja>.json (gerados)
-src/app/     app Angular + Ionic (Lista, Comparar, Destaques, Lojas)
+src/app/     app Angular + Ionic (Ofertas, Cesto, Conta)
 e2e/         teste de ponta a ponta com Playwright
 ```
 

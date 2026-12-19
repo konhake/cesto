@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal, OnInit, viewChild } from '@angular/core';
+import { Component, Input, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   IonButton,
@@ -74,6 +74,14 @@ import { OfferLineComponent } from './offer-line.component';
           @if (amountError(); as e) {
             <p class="field-error" role="alert">{{ e }}</p>
           }
+          <ion-item>
+            <ion-select label="Loja" interface="popover" [ngModel]="d.filters?.store ?? ''" (ngModelChange)="setFilter({ store: $event || null })">
+              <ion-select-option value="">A mais barata</ion-select-option>
+              @for (c of preview(); track c.offer.storeId) {
+                <ion-select-option [value]="c.offer.storeId">{{ data.storeName(c.offer.storeId) }} · {{ eur(c.cost.total) }}</ion-select-option>
+              }
+            </ion-select>
+          </ion-item>
         </ion-list>
         <p class="muted small hint">
           @if (unit() === 'un') {
@@ -102,6 +110,8 @@ import { OfferLineComponent } from './offer-line.component';
         </p>
 
         @if (d.mode === 'geral') {
+          <details class="more">
+          <summary>Mais opções</summary>
           <ion-list>
             <ion-item>
               <ion-label>Comparar</ion-label>
@@ -130,6 +140,7 @@ import { OfferLineComponent } from './offer-line.component';
                 [ngModel]="d.filters?.maxSize ?? null" (ngModelChange)="setFilter({ maxSize: num($event) })" placeholder="automático (evita packs gigantes)" />
             </ion-item>
           </ion-list>
+          </details>
         } @else {
           <ion-list-header>Produto escolhido</ion-list-header>
           @if (d.pinned; as p) {
@@ -204,6 +215,8 @@ import { OfferLineComponent } from './offer-line.component';
     </ion-footer>
   `,
   styles: `
+    .more { margin: 4px 0 8px; }
+    .more summary { cursor: pointer; padding: 12px 16px; color: var(--ion-color-primary); min-height: 44px; box-sizing: border-box; }
     .amount ion-input { flex: 1; }
     .amount ion-select { max-width: 76px; }
     .conflict { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 16px 10px; }
@@ -215,9 +228,9 @@ import { OfferLineComponent } from './offer-line.component';
   `,
 })
 export class ItemEditorComponent implements OnInit {
-  /** Passado pelo ModalController. */
-  item!: ListItem;
-  isNew = false;
+  /** Passado pelo ModalController (componentProps → setInput). */
+  @Input({ required: true }) item!: ListItem;
+  @Input() isNew = false;
 
   protected readonly data = inject(DataService);
   private readonly compare = inject(CompareService);

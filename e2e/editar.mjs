@@ -35,15 +35,15 @@ async function withItem(text, { specific = false } = {}) {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && !/não foi possível guardar/i.test(m.text()) && errors.push(m.text()));
   await page.addInitScript(() => localStorage.setItem('cesto.bem-vindo', '1'));
-  await page.goto('http://localhost:4323/#/lista');
-  const input = page.locator('app-lista .add ion-input input');
+  await page.goto('http://localhost:4323/#/cesto');
+  const input = page.locator('app-cesto .add ion-input input');
   await input.waitFor();
   await input.fill(text);
   await page.waitForTimeout(300);
-  if (specific) await page.locator('app-lista .suggest ion-item').first().click();
+  if (specific) await page.locator('app-cesto .suggest ion-item').first().click();
   else await input.press('Enter');
   await page.waitForTimeout(300);
-  await page.locator('app-lista ion-label[role=button]').first().click();
+  await page.locator('app-cesto ion-label[role=button]').first().click();
   await page.waitForSelector('app-item-editor .amount');
   await page.waitForTimeout(400);
   return { page, errors };
@@ -65,7 +65,12 @@ async function setUnit(page, unit) {
 
 const amountValue = (page) => page.locator('app-item-editor .amount ion-input input').inputValue();
 const editorOpen = async (page) => (await page.locator('app-item-editor').count()) > 0;
-const firstRow = async (page) => (await page.locator('app-lista ion-list').first().innerText()).replace(/\s+/g, ' ');
+const firstRow = async (page) => (await page.locator('app-cesto ion-list').first().innerText()).replace(/\s+/g, ' ');
+/** A linha tem o nome e a quantidade (no cesto a quantidade está no −/+ e, sem preço, depois de "·"). */
+const rowHas = async (page, name, amount) => {
+  const r = await firstRow(page);
+  return r.includes(name) && r.includes(amount);
+};
 
 async function save(page) {
   await page.getByRole('button', { name: 'Guardar' }).click();
@@ -80,7 +85,7 @@ async function save(page) {
   await setAmount(page, '3');
   await save(page);
   check(!(await editorOpen(page)), 'kg → un: Guardar fecha o editor');
-  check((await firstRow(page)).includes('pão · 3 un'), `kg → un: a lista mostra "pão · 3 un" (${(await firstRow(page)).slice(0, 60)})`);
+  check(await rowHas(page, 'pão', '3 un'), `kg → un: o cesto mostra "pão" com 3 un (${(await firstRow(page)).slice(0, 60)})`);
   check(errors.length === 0, `kg → un: sem erros${errors.length ? ': ' + errors.join(' | ') : ''}`);
   await page.close();
 }
@@ -91,7 +96,7 @@ async function save(page) {
   await setUnit(page, 'kg');
   await setAmount(page, '1,5');
   await save(page);
-  check((await firstRow(page)).includes('pão · 1,5 kg'), `vírgula: "1,5" kg grava 1,5 kg e não 15 kg (${(await firstRow(page)).slice(0, 60)})`);
+  check(await rowHas(page, 'pão', '1,5 kg'), `vírgula: "1,5" kg grava 1,5 kg e não 15 kg (${(await firstRow(page)).slice(0, 60)})`);
   await page.close();
 }
 
@@ -123,7 +128,7 @@ async function save(page) {
   check(txt2.includes('Em unidades, usa um número inteiro.'), '2,5 un: explica que em unidades é um número inteiro');
   await setAmount(page, '2');
   await save(page);
-  check(!(await editorOpen(page)) && (await firstRow(page)).includes('leite · 2 un'), 'depois de corrigir, grava "leite · 2 un"');
+  check(!(await editorOpen(page)) && (await rowHas(page, 'leite', '2 un')), 'depois de corrigir, grava "leite · 2 un"');
   await page.close();
 }
 
@@ -178,16 +183,16 @@ async function save(page) {
 {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'pt-PT', serviceWorkers: 'block' });
   await page.addInitScript(() => localStorage.setItem('cesto.bem-vindo', '1'));
-  await page.goto('http://localhost:4323/#/lista');
-  const input = page.locator('app-lista .add ion-input input');
+  await page.goto('http://localhost:4323/#/cesto');
+  const input = page.locator('app-cesto .add ion-input input');
   await input.waitFor();
   await input.fill('pão biju');
   await page.waitForTimeout(400);
-  const sug = (await page.locator('app-lista .choose').innerText()).replace(/\s+/g, ' ');
-  check(/fica na lista sem preço|produtos nos folhetos/.test(sug), `pesquisa "pão biju": dá saída (${sug.slice(0, 90)})`);
+  const sug = (await page.locator('app-cesto .choose').innerText()).replace(/\s+/g, ' ');
+  check(/fica no cesto sem preço|produtos nos folhetos/.test(sug), `pesquisa "pão biju": dá saída (${sug.slice(0, 90)})`);
   await input.press('Enter');
   await page.waitForTimeout(300);
-  check((await page.locator('app-lista').innerText()).includes('pão biju'), 'pesquisa "pão biju": fica na lista mesmo sem preço');
+  check((await page.locator('app-cesto').innerText()).includes('pão biju'), 'pesquisa "pão biju": fica no cesto mesmo sem preço');
   await page.close();
 }
 

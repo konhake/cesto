@@ -34,3 +34,31 @@ Os 5 maiores problemas de clareza antes desta mudança, e o que mudou. As captur
      - Na primeira vez aparecem 3 ecrãs de boas-vindas.
      - Os formulários dizem sempre o que falta, por baixo do campo e não num toast que desaparece.
      - Enquanto carrega aparecem esqueletos (só `opacity`).
+
+## Redesenho simples (19/12)
+
+Cópia do estado anterior: tag e ramo `backup-antes-redesenho-simples`.
+
+**O que confundia**
+- Havia 4 separadores e duas formas de ver preços: a Lista e o Poupar.
+- Os totais apareciam num separador à parte.
+- O "Recomendado" aparecia ao lado de uma poupança negativa.
+- As ofertas eram uma lista de produtos soltos, sem comparação entre lojas.
+- O editor tinha muitas opções técnicas à vista.
+
+**Agora**
+- **3 separadores:** Ofertas (página inicial), Cesto e Conta.
+- **Ofertas:** secções por tipo de produto, com "Melhores poupanças desta semana" no topo. Cada cartão diz onde está mais barato ("Mais barato no Aldi: 2,49 €/kg") e mostra a diferença nas outras lojas. "Adicionar ao cesto" abre uma folha com a loja e a quantidade.
+- **Cesto:** itens agrupados por loja, com o total e a poupança face à loja única mais cara. "Ver alternativas" compara "Só no X" com "Repartir por A + B", já a contar o custo de ir a mais uma loja.
+- **Conta:** Perfil · Plano familiar · Supermercados que uso (com cartões) · Preferências (semana, custo por loja extra, vales, tema) · Ajuda · Diagnóstico · Terminar sessão.
+- **Cores e botões:** o verde é só para o mais barato e para a poupança; as etiquetas de desconto são neutras. Os botões já não aparecem em maiúsculas.
+
+**Agrupamento** (`shared/product-grouping.ts`): junta ofertas da mesma categoria, do mesmo tipo de produto (nome normalizado, sem marca nem tamanho) e da mesma unidade (kg, L ou un), e compara o preço por unidade. Se tiver dúvidas, não junta.
+
+Limites:
+- ofertas sem quantidade ficam de fora;
+- não junta garrafeira, animais, casa e lazer nem "outros";
+- nomes de uma só palavra só se juntam em fruta, talho e peixaria;
+- "Kiwi" e "Kiwi Verde" ficam separados;
+- quando os preços por unidade variam mais de 3×, o grupo é desfeito;
+- marcas diferentes com o mesmo nome genérico podem juntar-se (ex.: "Bombons de Chocolate").
