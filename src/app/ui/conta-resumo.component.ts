@@ -1,0 +1,165 @@
+import { Component, inject, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { AlertController, IonButton, IonIcon, IonItem, IonLabel, IonList, IonListHeader, ToastController } from '@ionic/angular';
+import { authMessage } from '../../../shared/auth-errors';
+import { AuthService } from '../core/auth.service';
+import { FamilyService } from '../core/family.service';
+import { ListsService, readLocalLists } from '../core/lists.service';
+
+/** Topo da página Conta: quem está ligado, plano familiar, sair e apagar conta. */
+@Component({
+  selector: 'app-conta-resumo',
+  imports: [RouterLink, IonList, IonListHeader, IonItem, IonLabel, IonButton, IonIcon],
+  template: `
+    <ion-list-header>Conta</ion-list-header>
+    @if (!auth.enabled) {
+      <p class="note pad">As contas ainda não estão configuradas: as listas ficam só neste dispositivo.</p>
+    } @else if (!auth.signedIn()) {
+      <p class="muted pad">Entra para guardar as listas e partilhá-las com a família. As ofertas veem-se sem conta.</p>
+      <div class="row pad">
+        <ion-button routerLink="/entrar">Entrar</ion-button>
+        <ion-button fill="outline" routerLink="/criar-conta">Criar conta</ion-button>
+      </div>
+    } @else {
+      <ion-list>
+        <ion-item>
+          <ion-label class="ion-text-wrap">
+            <div class="strong">{{ auth.displayName() }}</div>
+            <div class="small muted">{{ auth.user()?.email }}</div>
+          </ion-label>
+          <ion-button slot="end" fill="clear" (click)="rename()" aria-label="Alterar o nome"><ion-icon slot="icon-only" name="create-outline" /></ion-button>
+        </ion-item>
+        <ion-item button detail="true" routerLink="/conta/familia">
+          <ion-icon slot="start" name="people-outline" aria-hidden="true" />
+          <ion-label class="ion-text-wrap">
+            <div>Plano familiar</div>
+            <div class="small muted">
+              @if (family.family(); as f) {
+                {{ f.name }} · {{ f.memberCount }} {{ f.memberCount === 1 ? 'pessoa' : 'pessoas' }}
+              } @else {
+                Partilha as listas com quem vive contigo
+              }
+            </div>
+          </ion-label>
+        </ion-item>
+        @if (localLists().length) {
+          <ion-item button detail="false" (click)="importLocal()" [disabled]="busy()">
+            <ion-icon slot="start" name="cloud-download-outline" aria-hidden="true" />
+            <ion-label class="ion-text-wrap">
+              <div>Importar listas deste dispositivo</div>
+              <div class="small muted">{{ localLists().join(', ') }} · ficam também aqui</div>
+            </ion-label>
+          </ion-item>
+        }
+      </ion-list>
+      <div class="row pad">
+        <ion-button fill="outline" (click)="signOut()">Terminar sessão</ion-button>
+        <ion-button fill="clear" color="danger" (click)="deleteAccount()" [disabled]="busy()">Apagar conta</ion-button>
+      </div>
+    }
+  `,
+  styles: `
+    .pad { padding: 0 16px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
+  `,
+})
+export class ContaResumoComponent {
+  protected readonly auth = inject(AuthService);
+  protected readonly family = inject(FamilyService);
+  private readonly alert = inject(AlertController);
+  private readonly toast = inject(ToastController);
+  private readonly router = inject(Router);
+  private readonly lists = inject(ListsService);
+  protected readonly busy = signal(false);
+  /** Listas com itens guardadas neste dispositivo antes da conta. */
+  protected readonly localLists = signal<string[]>((readLocalLists()?.lists ?? []).filter((l) => l.items.length > 0).map((l) => l.name));
+
+  /** Pode repetir-se sem duplicar: cada lista local tem sempre o mesmo id na conta. */
+  protected async importLocal(): Promise<void> {
+    this.busy.set(true);
+    try {
+      const n = await this.lists.importLocalToAccount();
+      const uid = this.auth.uid();
+      if (uid) localStorage.setItem(`cesto.importado.${uid}`, 'feito');
+      await this.say(`${n} ${n === 1 ? 'lista importada' : 'listas importadas'}.`);
+    } catch {
+      await this.say('Não foi possível importar. Tenta outra vez.', 'danger');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  private async say(message: string, color?: string): Promise<void> {
+    await (await this.toast.create({ message, duration: 3000, color })).present();
+  }
+
+  protected async rename(): Promise<void> {
+    const a = await this.alert.create({
+      header: 'O teu nome',
+      message: 'É o nome que a família vê.',
+      inputs: [{ name: 'name', value: this.auth.displayName(), attributes: { maxlength: 60 } }],
+      buttons: [
+        { text: 'Cancelar', role: 'cancel' },
+        {
+          text: 'Guardar',
+          handler: (v: { name: string }) => {
+            if (!v.name?.trim()) {
+              void this.say('Escreve um nome.');
+              return false;
+            }
+            this.auth.updateName(v.name).then(
+              () => this.say('Nome guardado.'),
+              (e) => this.say(authMessage(e), 'danger'),
+            );
+            return true;
+          },
+        },
+      ],
+    });
+    await a.present();
+  }
+
+  protected async signOut(): Promise<void> {
+    await this.auth.signOut();
+    await this.router.navigateByUrl('/ofertas');
+    await this.say('Sessão terminada.');
+  }
+
+  protected async deleteAccount(): Promise<void> {
+    const inFamily = !!this.family.family();
+    const a = await this.alert.create({
+      header: 'Apagar a conta?',
+      message: inFamily
+        ? 'Sais do plano familiar (as listas partilhadas ficam com a família) e as tuas listas pessoais são apagadas. Não dá para desfazer.'
+        : 'As tuas listas são apagadas. Não dá para desfazer.',
+      buttons: [
+        { text: 'Cancelar', role: 'cancel' },
+        { text: 'Apagar conta', role: 'destructive', handler: () => void this.reallyDelete() },
+      ],
+    });
+    await a.present();
+  }
+
+  private async reallyDelete(): Promise<void> {
+    const uid = this.auth.uid();
+    if (!uid) return;
+    // o Firebase só deixa apagar a conta pouco depois de entrar: confirma antes de apagar dados
+    if (!this.auth.recentlySignedIn()) {
+      await this.say('Por segurança, termina a sessão e volta a entrar antes de apagar a conta.', 'warning');
+      return;
+    }
+    this.busy.set(true);
+    try {
+      if (this.family.family() || this.auth.profile()?.familyId) await this.family.leave({ takeMine: false, takeShared: false });
+      const store = this.family.store();
+      for (const l of await store.getLists(uid)) await store.deleteList(uid, l.id);
+      await this.auth.deleteProfileAndUser();
+      await this.router.navigateByUrl('/ofertas');
+      await this.say('Conta apagada.');
+    } catch (e) {
+      await this.say(authMessage(e), 'danger');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+}

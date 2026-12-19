@@ -22,21 +22,24 @@ import { isNativeApp } from '../core/data-source';
 import { DataService } from '../core/data.service';
 import { ddmm, ddmmHora } from '../core/format';
 import { SettingsService, type Theme } from '../core/settings.service';
+import { ContaResumoComponent } from '../ui/conta-resumo.component';
 
 @Component({
-  selector: 'app-lojas',
+  selector: 'app-conta',
   imports: [
-    FormsModule, IonHeader, IonToolbar, IonTitle, IonContent, IonList, IonListHeader, IonItem, IonLabel, IonToggle,
+    FormsModule, ContaResumoComponent, IonHeader, IonToolbar, IonTitle, IonContent, IonList, IonListHeader, IonItem, IonLabel, IonToggle,
     IonInput, IonSegment, IonSegmentButton, IonButton, IonIcon, IonSpinner,
   ],
   template: `
     <ion-header>
       <ion-toolbar>
-        <ion-title>Lojas e definições</ion-title>
+        <ion-title>Conta</ion-title>
       </ion-toolbar>
     </ion-header>
     <ion-content>
       <div class="wrap">
+        <app-conta-resumo />
+
         <ion-list-header>Supermercados</ion-list-header>
         @if (data.error()) {
           <p class="note warn"><ion-icon name="cloud-offline-outline" />{{ data.error() }}</p>
@@ -149,7 +152,7 @@ import { SettingsService, type Theme } from '../core/settings.service';
     .about { margin-top: 20px; }
   `,
 })
-export class LojasPage {
+export class ContaPage {
   protected readonly native = isNativeApp();
   protected readonly data = inject(DataService);
   protected readonly settings = inject(SettingsService);

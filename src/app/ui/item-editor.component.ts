@@ -23,7 +23,7 @@ import {
   ModalController,
   ToastController,
 } from '@ionic/angular';
-import { type Choice, type ListItem, offerWords } from '../../../shared/compare';
+import type { Choice, ListItem } from '../../../shared/compare';
 import { AMOUNT_STEP, AMOUNT_UNITS, amountOf, applyAmount, convertAmount, formatAmount, parseAmount, unitConflict } from '../../../shared/amount';
 import { CATEGORIES, type Offer, type Unit } from '../../../shared/offer';
 import { searchOffers } from '../../../shared/search';
@@ -85,19 +85,19 @@ import { OfferLineComponent } from './offer-line.component';
         @if (conflict(); as c) {
           <p class="note warn conflict" role="alert">
             <ion-icon name="information-circle-outline" />{{ c }}
-            <ion-button size="small" fill="outline" (click)="setMode('geral')">Mudar para “Geral”</ion-button>
+            <ion-button size="small" fill="outline" (click)="setMode('geral')">Mudar para “Qualquer um”</ion-button>
           </p>
         }
 
         <ion-segment [value]="d.mode" (ionChange)="setMode($any($event.detail.value))" class="mode">
-          <ion-segment-button value="geral"><ion-label>Geral</ion-label></ion-segment-button>
-          <ion-segment-button value="especifico"><ion-label>Específico</ion-label></ion-segment-button>
+          <ion-segment-button value="geral"><ion-label>Qualquer um</ion-label></ion-segment-button>
+          <ion-segment-button value="especifico"><ion-label>Escolher produto</ion-label></ion-segment-button>
         </ion-segment>
         <p class="muted small hint">
           @if (d.mode === 'geral') {
-            O Cesto escolhe o produto mais barato que corresponda ao nome.
+            Qualquer marca serve: o Cesto escolhe o mais barato que corresponda ao nome.
           } @else {
-            Escolhes um produto concreto. Noutras lojas procura o mesmo ou um equivalente.
+            Escolhes um produto concreto. Noutras lojas procura o mesmo ou um parecido.
           }
         </p>
 
@@ -336,8 +336,17 @@ export class ItemEditorComponent implements OnInit {
     const final: ListItem = { ...d, name, ...applyAmount(a.value, this.unit()) };
     this.saving.set(true);
     try {
-      if (this.isNew) this.lists.addItem(final);
-      else this.lists.updateItem(d.id, final);
+      if (this.isNew) {
+        const { id: _id, ...rest } = final;
+        this.lists.addItem(rest);
+      } else {
+        // só os campos que mudaram (duas pessoas a editar campos diferentes não se apagam)
+        const patch: Partial<ListItem> = {};
+        for (const k of Object.keys(final) as (keyof ListItem)[]) {
+          if (JSON.stringify(final[k]) !== JSON.stringify(this.item[k])) (patch as Record<string, unknown>)[k] = final[k];
+        }
+        if (Object.keys(patch).length) await this.lists.updateItem(d.id, patch);
+      }
       await this.modalCtrl.dismiss(final, 'save');
     } catch (e) {
       console.error('Cesto: não foi possível guardar o item', e);
@@ -347,9 +356,13 @@ export class ItemEditorComponent implements OnInit {
     }
   }
 
-  protected remove(): void {
-    this.lists.removeItem(this.draft().id);
-    void this.modalCtrl.dismiss(null, 'delete');
+  protected async remove(): Promise<void> {
+    try {
+      await this.lists.removeItem(this.draft().id);
+      await this.modalCtrl.dismiss(null, 'delete');
+    } catch {
+      /* o erro já foi mostrado */
+    }
   }
 
   protected close(): void {

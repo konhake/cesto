@@ -13,7 +13,9 @@
     "test:logic": "vitest run --config vitest.logic.config.mts",
     "e2e": "node e2e/fluxo.mjs && node e2e/editar.mjs",
     "android:sync": "ng build --configuration production && cap sync android",
-    "android:apk": "node scripts/android-apk.mjs"
+    "android:apk": "node scripts/android-apk.mjs",
+    "test:rules": "node scripts/emulators.mjs \"npx vitest run --config vitest.rules.config.mts\" firestore",
+    "e2e:contas": "ng build --configuration production --define \"CESTO_EMULATORS=true\" --output-path dist-e2e && node scripts/emulators.mjs \"node e2e/familia.mjs\""
   },
   "private": true,
   "packageManager": "npm@10.9.2",
@@ -25,9 +27,11 @@
     "@angular/platform-browser": "^22.3.0",
     "@angular/router": "^22.3.0",
     "@angular/service-worker": "^22.3.0",
+    "@capacitor-firebase/authentication": "^9.0.0",
     "@capacitor/android": "^9.2.0",
     "@capacitor/core": "^9.2.0",
     "@ionic/angular": "^9.1.0",
+    "firebase": "^13.5.1",
     "ionicons": "^8.1.1",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
@@ -37,7 +41,9 @@
     "@angular/cli": "^22.3.1",
     "@angular/compiler-cli": "^22.3.0",
     "@capacitor/cli": "^9.2.0",
+    "@firebase/rules-unit-testing": "^6.0.0",
     "@types/node": "^26.6.12",
+    "firebase-tools": "^16.0.1",
     "jsdom": "^31.0.0",
     "pdfjs-dist": "^6.5.438",
     "playwright": "1.66",

@@ -9,6 +9,14 @@ const config: CapacitorConfig = {
     // a app só abre os próprios ficheiros e os dados publicados (https)
     allowMixedContent: false,
   },
+  plugins: {
+    // Login Google nativo (nunca signInWithRedirect: dá ecrã branco no WebView).
+    // skipNativeAuth: o plugin só devolve o token; quem entra no Firebase é o SDK web (signInWithCredential).
+    FirebaseAuthentication: {
+      skipNativeAuth: true,
+      providers: ['google.com'],
+    },
+  },
 };
 
 export default config;

@@ -1,6 +1,9 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
+  AlertController,
+  IonButton,
+  IonButtons,
   IonChip,
   IonContent,
   IonHeader,
@@ -16,7 +19,8 @@ import {
   IonToolbar,
   ModalController,
 } from '@ionic/angular';
-import type { AssignedLine } from '../../../shared/compare';
+import type { AssignedLine, ListItem, Plan } from '../../../shared/compare';
+import { optionFor, splitVerdict } from '../../../shared/poupar';
 import { CompareService } from '../core/compare.service';
 import { DataService } from '../core/data.service';
 import { ddmm, eur } from '../core/format';
@@ -29,18 +33,15 @@ import { PlanViewComponent } from '../ui/plan-view.component';
   selector: 'app-comparar',
   imports: [
     FormsModule, PlanViewComponent, IonHeader, IonToolbar, IonTitle, IonContent, IonSegment, IonSegmentButton, IonLabel,
-    IonList, IonItem, IonToggle, IonIcon, IonChip, IonListHeader,
+    IonList, IonItem, IonToggle, IonIcon, IonChip, IonListHeader, IonButtons, IonButton,
   ],
   template: `
     <ion-header>
       <ion-toolbar>
-        <ion-title>Comparar</ion-title>
-      </ion-toolbar>
-      <ion-toolbar>
-        <ion-segment [value]="mode()" (ionChange)="mode.set($any($event.detail.value))">
-          <ion-segment-button value="uma"><ion-label>Uma loja</ion-label></ion-segment-button>
-          <ion-segment-button value="repartir"><ion-label>Repartir</ion-label></ion-segment-button>
-        </ion-segment>
+        <ion-title>Poupar</ion-title>
+        <ion-buttons slot="end">
+          <ion-button (click)="help()" aria-label="Ajuda"><ion-icon slot="icon-only" name="help-circle-outline" /></ion-button>
+        </ion-buttons>
       </ion-toolbar>
     </ion-header>
     <ion-content>
@@ -51,11 +52,18 @@ import { PlanViewComponent } from '../ui/plan-view.component';
           <span class="muted small">{{ ddmm(compare.week().from) }}–{{ ddmm(compare.week().to) }}</span>
         </div>
 
-        @if (compare.pending().length === 0) {
+        @if (data.state() === 'idle' || data.state() === 'loading') {
+          <div aria-busy="true" aria-label="A carregar os folhetos">
+            <span class="skeleton sk-card answer-sk"></span>
+            <span class="skeleton sk-line" style="width: 60%"></span>
+            <span class="skeleton sk-card"></span>
+            <span class="skeleton sk-card"></span>
+          </div>
+        } @else if (compare.pending().length === 0) {
           <div class="empty">
-            <ion-icon name="git-compare-outline" />
+            <ion-icon name="wallet-outline" />
             <h2>Nada para comparar</h2>
-            <p>Junta itens à lista e volta aqui.</p>
+            <p>Junta itens à lista e volta aqui para ver onde fica mais barato.</p>
           </div>
         } @else if (compare.priced().length === 0) {
           <div class="empty">
@@ -64,17 +72,45 @@ import { PlanViewComponent } from '../ui/plan-view.component';
             <p>Nenhum item da lista aparece nos folhetos {{ settings.week() === 'proxima' ? 'da próxima semana (pode ainda não haver folhetos)' : 'desta semana' }}.</p>
           </div>
         } @else {
-          @if (compare.unpriced().length) {
-            <p class="note warn">
-              <ion-icon name="warning-outline" />{{ compare.unpriced().length }} {{ compare.unpriced().length === 1 ? 'item sem preço' : 'itens sem preço' }} em
-              todas as lojas (fora dos totais): <strong>{{ unpricedNames() }}</strong>.
-            </p>
+          @if (best(); as b) {
+            <section class="answer" aria-live="polite">
+              <div class="big">Mais barato: <strong>{{ data.storeName(b.plan.stores[0]?.storeId ?? '') }}</strong>, <span class="price">{{ eur(b.plan.total) }}</span></div>
+              @if (b.plan.missing.length) {
+                <p class="warn-line"><ion-icon name="warning-outline" />{{ b.plan.missing.length === 1 ? 'Falta' : 'Faltam' }} {{ b.plan.missing.length }} {{ b.plan.missing.length === 1 ? 'item' : 'itens' }} nesta loja (fora do total): {{ names(b.plan.missing) }}.</p>
+              }
+              @if (compare.unpriced().length) {
+                <p class="warn-line"><ion-icon name="warning-outline" />Sem preço em nenhuma loja (fora do total): {{ names(compare.unpriced()) }}.</p>
+              }
+              @if (expiring(b.plan); as n) {
+                <p class="warn-line"><ion-icon name="time-outline" />{{ n }} {{ n === 1 ? 'oferta acaba' : 'ofertas acabam' }} antes do fim da semana.</p>
+              }
+              <div class="light" [attr.data-light]="verdict().light">
+                <span class="dot" aria-hidden="true"></span>
+                <div class="small">
+                  @if (verdict().option; as o) {
+                    Em {{ o.plan.storeCount }} lojas ({{ storeNames(o.plan) }}): <strong class="price">{{ eur(o.plan.total) }}</strong>.
+                    @if (o.savings > 0) {
+                      Poupas {{ eur(o.savings) }}{{ o.plan.storeCount > 1 ? ', ' + eur(o.netSavings) + ' depois da deslocação' : '' }}.
+                    }
+                    <strong>{{ verdict().label }}</strong>
+                  } @else {
+                    {{ verdict().label }}
+                  }
+                </div>
+              </div>
+            </section>
           }
 
-          @if (mode() === 'uma') {
+          <ion-segment class="how-many" [value]="'' + shownStores()" (ionChange)="stores.set($any(+$event.detail.value!))" aria-label="Em quantas lojas">
+            <ion-segment-button value="1"><ion-label>Uma loja</ion-label></ion-segment-button>
+            <ion-segment-button value="2"><ion-label>Duas lojas</ion-label></ion-segment-button>
+            <ion-segment-button value="3"><ion-label>Três lojas</ion-label></ion-segment-button>
+          </ion-segment>
+
+          @if (shownStores() === 1) {
             <ion-list>
               <ion-item lines="none">
-                <ion-toggle [ngModel]="settings.settings().ignoreIncomplete" (ngModelChange)="settings.update({ ignoreIncomplete: $event })">Ignorar lojas que não têm tudo</ion-toggle>
+                <ion-toggle [ngModel]="settings.settings().ignoreIncomplete" (ngModelChange)="settings.update({ ignoreIncomplete: $event })">Só lojas que têm tudo</ion-toggle>
               </ion-item>
             </ion-list>
             @for (t of compare.singleTotals(); track t.storeId; let first = $first) {
@@ -90,7 +126,7 @@ import { PlanViewComponent } from '../ui/plan-view.component';
                       @if (t.coversAll) {
                         Tem os {{ t.plan.covered }} itens
                       } @else {
-                        Faltam {{ t.plan.missing.length }} de {{ compare.priced().length }} · total só dos {{ t.plan.covered }} que tem
+                        {{ t.plan.missing.length === 1 ? 'Falta' : 'Faltam' }} {{ t.plan.missing.length }} de {{ compare.priced().length }} · total só dos {{ t.plan.covered }} que tem
                       }
                     </div>
                   </div>
@@ -101,47 +137,29 @@ import { PlanViewComponent } from '../ui/plan-view.component';
                 }
               </div>
             } @empty {
-              <p class="note">Nenhuma loja tem todos os itens. Desliga "Ignorar lojas que não têm tudo" para ver os totais parciais.</p>
+              <p class="note">Nenhuma loja tem todos os itens. Desliga “Só lojas que têm tudo” para ver os totais parciais.</p>
             }
           } @else {
-            <ion-list>
-              <ion-item lines="none">
-                <ion-label>Até quantas lojas?</ion-label>
-                <ion-segment slot="end" class="mini" [value]="settings.settings().maxStores" (ionChange)="settings.update({ maxStores: $any($event.detail.value) })">
-                  <ion-segment-button [value]="2"><ion-label>2</ion-label></ion-segment-button>
-                  <ion-segment-button [value]="3"><ion-label>3</ion-label></ion-segment-button>
-                </ion-segment>
-              </ion-item>
-            </ion-list>
-            <p class="muted small pad">Cada loja a mais custa {{ eur(settings.settings().extraStoreCost) }} (tempo, deslocação). Muda em Lojas.</p>
-
-            <div class="table" role="table" aria-label="1 loja contra várias">
-              <div class="tr th" role="row"><span role="columnheader">Opção</span><span role="columnheader">Total</span><span role="columnheader">Poupa</span><span role="columnheader">Líquido</span></div>
-              @for (o of compare.split().options; track o.maxStores; let i = $index) {
-                <button class="tr" role="row" [class.rec]="i === compare.split().recommended" [class.sel]="i === shown()" (click)="pickOption(i)">
-                  <span role="cell">{{ o.plan.storeCount }} {{ o.plan.storeCount === 1 ? 'loja' : 'lojas' }}
-                    @if (i === compare.split().recommended) {
-                      <span class="pill good">Recomendado</span>
-                    }
-                  </span>
-                  <span role="cell" class="price">{{ eur(o.plan.total) }}</span>
-                  <span role="cell" class="nowrap">{{ i === 0 ? '—' : eur(o.savings) }}</span>
-                  <span role="cell" class="nowrap" [class.neg]="o.netSavings < 0">{{ i === 0 ? '—' : eur(o.netSavings) }}</span>
-                </button>
-              }
-            </div>
-            @if (shownPlan(); as p) {
-              @if (p.covered < compare.priced().length) {
-                <p class="note warn"><ion-icon name="warning-outline" />Esta opção não cobre todos os itens.</p>
-              }
-              <app-plan-view [plan]="p" (lineClick)="alternatives($event)" />
-              @if (shown() > 0 && compare.split().options[shown()]; as o) {
-                <p class="note">
-                  Face à melhor loja única poupas <strong>{{ eur(o.savings) }}</strong>; descontando {{ eur(settings.settings().extraStoreCost) }} por loja extra,
-                  ficam <strong>{{ eur(o.netSavings) }}</strong>{{ o.netSavings <= 0 ? ' — não compensa' : '' }}.
-                </p>
-              }
+            @if (shownOption(); as o) {
+              <div class="card best">
+                <div class="card-head static">
+                  <div>
+                    <div class="strong">{{ storeNames(o.plan) }}</div>
+                    <div class="small muted">
+                      {{ o.plan.covered }} de {{ compare.priced().length }} itens
+                      @if (o.savings > 0) {
+                        · poupas {{ eur(o.savings) }} ({{ eur(o.netSavings) }} depois da deslocação)
+                      }
+                    </div>
+                  </div>
+                  <div class="total price">{{ eur(o.plan.total) }}</div>
+                </div>
+                <app-plan-view [plan]="o.plan" (lineClick)="alternatives($event)" />
+              </div>
+            } @else {
+              <p class="note">Com {{ shownStores() === 2 ? 'duas' : 'três' }} lojas não fica mais barato do que com menos. Fica pela opção de cima.</p>
             }
+            <p class="muted small pad">Cada loja a mais conta {{ eur(settings.settings().extraStoreCost) }} (tempo, deslocação). Muda em Conta.</p>
 
             <ion-list-header>Escolher as lojas à mão</ion-list-header>
             <div class="chips">
@@ -183,13 +201,17 @@ import { PlanViewComponent } from '../ui/plan-view.component';
     .card-head:focus-visible { outline: 2px solid var(--ion-color-primary); outline-offset: -2px; }
     .total { font-size: 1.25rem; }
     .warn-text { color: var(--cesto-warn-text); }
-    .mini { width: 120px; }
-    .table { margin: 8px 12px; border: 1px solid var(--cesto-line); border-radius: 14px; overflow: hidden; background: var(--ion-item-background); }
-    .tr { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 1.6fr 1fr 0.9fr 0.9fr; gap: 6px; width: 100%; padding: 12px 14px; border-top: 1px solid var(--cesto-line); align-items: center; cursor: pointer; min-height: 48px; font-size: 0.92rem; }
-    .tr.th { border-top: 0; font-size: 0.75rem; color: var(--cesto-muted); cursor: default; min-height: 0; padding: 8px 14px; }
-    .tr.sel { background: var(--cesto-soft); }
-    .tr:focus-visible { outline: 2px solid var(--ion-color-primary); outline-offset: -2px; }
-    .neg { color: var(--cesto-muted); }
+    .answer { margin: 12px; padding: 16px; border-radius: 16px; background: var(--ion-item-background); border: 2px solid var(--ion-color-primary); }
+    .answer .big { font-size: 1.25rem; line-height: 1.35; }
+    .answer-sk { height: 120px; }
+    .warn-line { display: flex; gap: 6px; align-items: flex-start; margin: 8px 0 0; font-size: 0.9rem; color: var(--cesto-warn-text); }
+    .warn-line ion-icon { flex: none; margin-top: 2px; }
+    .light { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--cesto-line); }
+    .dot { flex: none; width: 14px; height: 14px; margin-top: 3px; border-radius: 50%; background: var(--ion-color-danger); }
+    .light[data-light='verde'] .dot { background: var(--ion-color-success); }
+    .light[data-light='amarelo'] .dot { background: var(--ion-color-warning); }
+    .how-many { margin: 4px 12px 0; width: auto; }
+    .how-many ion-segment-button { min-height: 44px; }
     .chips { padding: 0 12px; }
     .disclaimer { margin-top: 18px; }
   `,
@@ -200,31 +222,55 @@ export class CompararPage {
   protected readonly settings = inject(SettingsService);
   private readonly modal = inject(ModalController);
   private readonly lists = inject(ListsService);
+  private readonly alert = inject(AlertController);
   protected readonly eur = eur;
   protected readonly ddmm = ddmm;
 
-  protected readonly mode = signal<'uma' | 'repartir'>('uma');
   protected readonly open = signal<string | null>(null);
-  private readonly chosenOption = signal<number | null>(null);
   protected readonly manual = signal<string[]>([]);
+  /** Escolha do utilizador; sem escolha, mostra a recomendada. */
+  protected readonly stores = signal<1 | 2 | 3 | null>(null);
 
-  protected readonly shown = computed(() => {
-    const n = this.chosenOption();
-    const opts = this.compare.split().options;
-    return n != null && n < opts.length ? n : this.compare.split().recommended;
+  protected readonly best = computed(() => this.compare.split().options[0] ?? null);
+  protected readonly verdict = computed(() => splitVerdict(this.compare.split()));
+  protected readonly shownStores = computed<1 | 2 | 3>(() => {
+    const s = this.stores();
+    if (s) return s;
+    const split = this.compare.split();
+    return (Math.min(3, Math.max(1, split.options[split.recommended]?.maxStores ?? 1)) as 1 | 2 | 3);
   });
-  protected readonly shownPlan = computed(() => this.compare.split().options[this.shown()]?.plan ?? null);
+  protected readonly shownOption = computed(() => optionFor(this.compare.split(), this.shownStores()));
   protected readonly manualPlan = computed(() => (this.manual().length ? this.compare.manualPlan(this.manual()) : null));
   protected readonly manualNames = computed(() => this.manual().map((id) => this.data.storeName(id)).join(' + '));
-  protected readonly unpricedNames = computed(() => this.compare.unpriced().map((i) => i.name).join(', '));
   protected readonly doneCount = computed(() => this.lists.items().filter((i) => i.done).length);
 
   protected toggle(id: string): void {
     this.open.update((v) => (v === id ? null : id));
   }
 
-  protected pickOption(i: number): void {
-    this.chosenOption.set(i);
+  protected names(items: readonly ListItem[]): string {
+    return items.map((i) => i.name).join(', ');
+  }
+
+  protected storeNames(p: Plan): string {
+    return p.stores.map((s) => this.data.storeName(s.storeId)).join(' + ');
+  }
+
+  /** Quantas ofertas do plano acabam antes do fim da semana escolhida. */
+  protected expiring(p: Plan): number {
+    return p.stores.flatMap((s) => s.lines).filter((l) => this.compare.validityNote(l.choice.offer)?.startsWith('até')).length;
+  }
+
+  protected async help(): Promise<void> {
+    const a = await this.alert.create({
+      header: 'Como funciona o Poupar',
+      message:
+        'Somo o preço de cada item da lista nos folhetos da semana. “Mais barato” é a loja onde a lista toda fica mais em conta. ' +
+        `Em duas ou três lojas pode ficar mais barato; o semáforo diz se compensa, já a contar ${eur(this.settings.settings().extraStoreCost)} por cada loja a mais. ` +
+        'Toca num item para ver alternativas. Os preços são de folheto e podem variar na loja.',
+      buttons: ['Percebi'],
+    });
+    await a.present();
   }
 
   protected toggleManual(id: string): void {

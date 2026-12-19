@@ -43,6 +43,10 @@ export interface ListItem {
   acceptedEquivalents?: string[];
   ignoredEquivalents?: string[];
   done?: boolean;
+  /** Listas na conta: quem adicionou / mudou por último (uid) e a posição. */
+  addedBy?: string;
+  updatedBy?: string;
+  order?: number;
 }
 
 // ---------- Escolhas ----------

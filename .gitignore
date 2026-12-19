@@ -16,3 +16,9 @@ __screenshots__/
 !.vscode/settings.json
 !.vscode/tasks.json
 e2e/screenshots/
+
+# Firebase (emuladores)
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+/dist-e2e

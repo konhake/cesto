@@ -71,10 +71,8 @@ export class CompareService {
     return this.settings.settings().ignoreIncomplete ? all.filter((t) => t.coversAll) : all;
   });
 
-  readonly split = computed(() => {
-    const s = this.settings.settings();
-    return bestSplit(this.priced(), this.storeIds(), s.maxStores, s.extraStoreCost);
-  });
+  /** Melhor plano com 1, 2 e 3 lojas (o Poupar mostra sempre as três hipóteses). */
+  readonly split = computed(() => bestSplit(this.priced(), this.storeIds(), 3, this.settings.settings().extraStoreCost));
 
   /** Quote de um item sozinho (para pré-visualizar no editor). */
   quoteFor(item: ListItem): ItemQuote {

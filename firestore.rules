@@ -1,0 +1,210 @@
+rules_version = '2';
+
+// Regras do Cesto (Firebase Spark: só Auth + Firestore, sem Cloud Functions).
+// Tudo o que precisava de servidor é garantido aqui. Testes: npm run test:rules (emulador).
+//
+// Modelo:
+//   users/{uid}                              perfil (só o próprio)
+//   spaces/{spaceId}/lists/{listId}          listas; spaceId = uid (pessoal) ou familyId (família)
+//   spaces/{spaceId}/lists/{listId}/items/{itemId}
+//   families/{familyId}                      { ownerUid, name, createdAt, memberCount, maxMembers }
+//   families/{familyId}/members/{uid}        { displayName, joinedAt, inviteCode }
+//   invites/{code}                           { familyId, createdBy, ownerName, familyName, createdAt, expiresAt, revoked }
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- funções ----------
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function me() {
+      return request.auth.uid;
+    }
+
+    // Os ids de família têm prefixo próprio: assim ninguém cria uma "família" com o uid de
+    // outra pessoa para entrar no espaço pessoal dela (spaces/{uid}).
+    function isFamilyId(id) {
+      return id.matches('^fam_[A-Za-z0-9]{20}$');
+    }
+
+    function famPath(familyId) {
+      return /databases/$(database)/documents/families/$(familyId);
+    }
+
+    function memberPath(familyId, uid) {
+      return /databases/$(database)/documents/families/$(familyId)/members/$(uid);
+    }
+
+    function isMember(familyId) {
+      return signedIn() && isFamilyId(familyId) && exists(memberPath(familyId, me()));
+    }
+
+    // Espaço pessoal (o próprio) ou da família (membros).
+    function canUseSpace(spaceId) {
+      return signedIn() && (spaceId == me() || isMember(spaceId));
+    }
+
+    function onlyKeys(allowed) {
+      return request.resource.data.keys().hasOnly(allowed);
+    }
+
+    function changedOnly(allowed) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowed);
+    }
+
+    function shortText(v, max) {
+      return v is string && v.size() > 0 && v.size() <= max;
+    }
+
+    // ---------- perfil ----------
+
+    // Só o próprio lê e escreve o seu perfil. familyId é só um atalho para a app:
+    // o acesso à família é decidido pelos documentos de membro, não por este campo.
+    match /users/{uid} {
+      allow read, delete: if signedIn() && uid == me();
+      allow create, update: if signedIn() && uid == me()
+        && onlyKeys(['displayName', 'email', 'familyId', 'createdAt'])
+        && request.resource.data.displayName is string && request.resource.data.displayName.size() <= 60
+        && (request.resource.data.familyId == null || isFamilyId(request.resource.data.familyId));
+    }
+
+    // ---------- listas e itens ----------
+
+    match /spaces/{spaceId}/lists/{listId} {
+      allow read, delete: if canUseSpace(spaceId);
+      // Quem cria fica registado em createdBy (serve para "levar as listas que criei").
+      allow create: if canUseSpace(spaceId)
+        && onlyKeys(['name', 'createdBy', 'createdAt', 'updatedAt', 'archived', 'order'])
+        && shortText(request.resource.data.name, 60)
+        && request.resource.data.createdBy is string
+        && (request.resource.data.createdBy == me() || spaceId == me())
+        && request.resource.data.archived is bool;
+      allow update: if canUseSpace(spaceId)
+        && onlyKeys(['name', 'createdBy', 'createdAt', 'updatedAt', 'archived', 'order'])
+        && request.resource.data.createdBy == resource.data.createdBy
+        && shortText(request.resource.data.name, 60)
+        && request.resource.data.archived is bool;
+
+      match /items/{itemId} {
+        allow read, delete: if canUseSpace(spaceId);
+        allow create, update: if canUseSpace(spaceId)
+          && onlyKeys(['name', 'qty', 'target', 'mode', 'compareBy', 'filters', 'pinned',
+                       'acceptedEquivalents', 'ignoredEquivalents', 'done', 'order', 'addedBy', 'updatedAt', 'updatedBy'])
+          && shortText(request.resource.data.name, 120)
+          && request.resource.data.qty is number && request.resource.data.qty >= 1 && request.resource.data.qty <= 99
+          && request.resource.data.mode in ['geral', 'especifico']
+          && request.resource.data.done is bool;
+      }
+    }
+
+    // ---------- família ----------
+
+    match /families/{familyId} {
+      allow read: if isMember(familyId);
+
+      // Criar: o próprio é o dono, conta como 1 membro e cria o seu documento de membro no mesmo batch.
+      allow create: if signedIn() && isFamilyId(familyId)
+        && onlyKeys(['ownerUid', 'name', 'createdAt', 'memberCount', 'maxMembers'])
+        && request.resource.data.ownerUid == me()
+        && shortText(request.resource.data.name, 60)
+        && request.resource.data.memberCount == 1
+        && request.resource.data.maxMembers is int && request.resource.data.maxMembers >= 2 && request.resource.data.maxMembers <= 10
+        && existsAfter(memberPath(familyId, me()));
+
+      // Dono: muda o nome, o máximo, passa a propriedade (só a um membro) e acerta o contador ao remover alguém.
+      // Quem entra com convite: só o contador +1, ao criar o seu documento de membro.
+      // Quem sai (não dono): só o contador −1, ao apagar o seu documento de membro.
+      allow update: if signedIn() && (
+        (resource.data.ownerUid == me()
+          && changedOnly(['name', 'ownerUid', 'maxMembers', 'memberCount'])
+          && shortText(request.resource.data.name, 60)
+          && existsAfter(memberPath(familyId, request.resource.data.ownerUid))
+          && request.resource.data.memberCount is int && request.resource.data.memberCount >= 1
+          && request.resource.data.maxMembers is int && request.resource.data.maxMembers <= 10
+          && request.resource.data.maxMembers >= request.resource.data.memberCount)
+        ||
+        (changedOnly(['memberCount'])
+          && !exists(memberPath(familyId, me()))
+          && existsAfter(memberPath(familyId, me()))
+          && request.resource.data.memberCount == resource.data.memberCount + 1
+          && request.resource.data.memberCount <= resource.data.maxMembers)
+        ||
+        (changedOnly(['memberCount'])
+          && resource.data.ownerUid != me()
+          && exists(memberPath(familyId, me()))
+          && !existsAfter(memberPath(familyId, me()))
+          && request.resource.data.memberCount == resource.data.memberCount - 1)
+      );
+
+      // Só o dono apaga a família, e só quando já não há mais ninguém.
+      allow delete: if signedIn() && resource.data.ownerUid == me() && resource.data.memberCount <= 1;
+
+      match /members/{memberUid} {
+        allow read: if isMember(familyId);
+
+        allow create: if signedIn() && memberUid == me()
+          && onlyKeys(['displayName', 'joinedAt', 'inviteCode'])
+          && request.resource.data.displayName is string && request.resource.data.displayName.size() <= 60
+          && request.resource.data.joinedAt == request.time
+          && (
+            // o dono, ao criar a família (mesmo batch)
+            (request.resource.data.inviteCode == null
+              && !exists(famPath(familyId))
+              && getAfter(famPath(familyId)).data.ownerUid == me())
+            ||
+            // com convite válido: da mesma família, não revogado, não expirado, com lugar
+            (request.resource.data.inviteCode is string
+              && exists(/databases/$(database)/documents/invites/$(request.resource.data.inviteCode))
+              && get(/databases/$(database)/documents/invites/$(request.resource.data.inviteCode)).data.familyId == familyId
+              && get(/databases/$(database)/documents/invites/$(request.resource.data.inviteCode)).data.revoked == false
+              && get(/databases/$(database)/documents/invites/$(request.resource.data.inviteCode)).data.expiresAt > request.time
+              && exists(famPath(familyId))
+              && getAfter(famPath(familyId)).data.memberCount == get(famPath(familyId)).data.memberCount + 1)
+          );
+
+        // Cada um só muda o seu nome.
+        allow update: if signedIn() && memberUid == me() && changedOnly(['displayName'])
+          && request.resource.data.displayName is string && request.resource.data.displayName.size() <= 60;
+
+        // Sair (o próprio) ou remover (o dono). O contador desce no mesmo batch, ou a família é apagada.
+        allow delete: if signedIn()
+          && (memberUid == me() || get(famPath(familyId)).data.ownerUid == me())
+          && (!existsAfter(famPath(familyId))
+              || getAfter(famPath(familyId)).data.memberCount == get(famPath(familyId)).data.memberCount - 1);
+      }
+    }
+
+    // ---------- convites ----------
+
+    // Ler pelo código exato (get). Listar só os convites que o próprio criou (para os poder
+    // revogar): ninguém consegue enumerar os convites dos outros. Só o dono da família cria, revoga e apaga.
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow list: if signedIn() && resource.data.createdBy == me();
+
+      allow create: if signedIn()
+        && code.matches('^[A-HJ-NP-Z2-9]{6}$')
+        && onlyKeys(['familyId', 'createdBy', 'ownerName', 'familyName', 'createdAt', 'expiresAt', 'revoked'])
+        && request.resource.data.createdBy == me()
+        && isFamilyId(request.resource.data.familyId)
+        && get(famPath(request.resource.data.familyId)).data.ownerUid == me()
+        && request.resource.data.revoked == false
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt <= request.time + duration.value(24, 'h')
+        && request.resource.data.ownerName is string && request.resource.data.ownerName.size() <= 60
+        && shortText(request.resource.data.familyName, 60);
+
+      allow update: if signedIn()
+        && get(famPath(resource.data.familyId)).data.ownerUid == me()
+        && changedOnly(['revoked'])
+        && request.resource.data.revoked == true;
+
+      allow delete: if signedIn() && get(famPath(resource.data.familyId)).data.ownerUid == me();
+    }
+  }
+}

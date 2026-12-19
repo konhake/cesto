@@ -34,12 +34,13 @@ async function withItem(text, { specific = false } = {}) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && !/não foi possível guardar/i.test(m.text()) && errors.push(m.text()));
+  await page.addInitScript(() => localStorage.setItem('cesto.bem-vindo', '1'));
   await page.goto('http://localhost:4323/#/lista');
   const input = page.locator('app-lista .add ion-input input');
   await input.waitFor();
   await input.fill(text);
   await page.waitForTimeout(300);
-  if (specific) await page.locator('app-lista .suggest ion-item').filter({ hasText: 'Específico' }).first().click();
+  if (specific) await page.locator('app-lista .suggest ion-item').first().click();
   else await input.press('Enter');
   await page.waitForTimeout(300);
   await page.locator('app-lista ion-label[role=button]').first().click();
@@ -176,13 +177,14 @@ async function save(page) {
 // 9. Pesquisa: "pao bijuu" sugere correção ou permite adicionar sem preço
 {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'pt-PT', serviceWorkers: 'block' });
+  await page.addInitScript(() => localStorage.setItem('cesto.bem-vindo', '1'));
   await page.goto('http://localhost:4323/#/lista');
   const input = page.locator('app-lista .add ion-input input');
   await input.waitFor();
   await input.fill('pão biju');
   await page.waitForTimeout(400);
-  const sug = (await page.locator('app-lista .suggest').innerText()).replace(/\s+/g, ' ');
-  check(/adiciona na mesma|produtos nos folhetos/.test(sug), `pesquisa "pão biju": dá saída (${sug.slice(0, 90)})`);
+  const sug = (await page.locator('app-lista .choose').innerText()).replace(/\s+/g, ' ');
+  check(/fica na lista sem preço|produtos nos folhetos/.test(sug), `pesquisa "pão biju": dá saída (${sug.slice(0, 90)})`);
   await input.press('Enter');
   await page.waitForTimeout(300);
   check((await page.locator('app-lista').innerText()).includes('pão biju'), 'pesquisa "pão biju": fica na lista mesmo sem preço');

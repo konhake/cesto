@@ -4,7 +4,10 @@ App pessoal (2 pessoas) que compara folhetos de supermercados em Portugal. Não 
 
 ## Não negociável
 - **Zero custos, zero cartão de crédito.** Nada de Firebase Storage/Blaze/Cloud Functions, APIs pagas ou LLM pago para extrair dados. OCR só local e gratuito (ex.: Tesseract), e só com aprovação.
-- Sem login nem backend pago. Lista de compras no dispositivo (IndexedDB/localStorage).
+- Contas só com Firebase **Spark** (Auth email/palavra-passe + Google, Firestore). Nada de Storage, Cloud Functions, Blaze ou APIs pagas. Login Google: nunca `signInWithRedirect` (popup na web, `@capacitor-firebase/authentication` no Android).
+- Sem `firebaseConfig` (apiKey vazio), a app funciona sem contas e a lista fica no dispositivo (localStorage). `useEmulators` a `false` por defeito.
+- Regras em `firestore.rules`: qualquer mudança passa `npm run test:rules` (emuladores, Java do Android Studio). Ver `docs/contas-firebase.md`.
+- Dados de teste só com `@example.com`; nada pessoal no repositório nem nos JSON públicos.
 - Stack: Angular (standalone + Signals, sem NgModules) + Ionic, PWA instalável, pronto para Capacitor Android. TypeScript estrito.
 - UI em PT-PT, tom calmo e curto, claro/escuro, mobile-first (390x844), boa em desktop.
 - CSS: proibido `backdrop-filter`, `filter: blur()`, `will-change` e efeitos pesados de GPU (ecrãs pretos no Android WebView). Animações só com `transform`/`opacity`.
@@ -20,4 +23,4 @@ App pessoal (2 pessoas) que compara folhetos de supermercados em Portugal. Não 
 
 ## Fases
 1. Viabilidade das fontes → `docs/viabilidade-fontes.md`. **Parar e pedir decisão ao utilizador.**
-2. Pipeline de dados. 3. App. Capacitor/sync/histórico ficam para depois.
+2. Pipeline de dados. 3. App. 4. Contas + plano familiar (Firestore). Alertas de preço e histórico ficam para depois.

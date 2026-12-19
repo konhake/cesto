@@ -51,7 +51,7 @@ import { eur, qty } from '../core/format';
     @if (plan().missing.length) {
       <p class="note warn">
         <ion-icon name="warning-outline" />
-        Faltam {{ plan().missing.length }} {{ plan().missing.length === 1 ? 'item' : 'itens' }} (não entram no total):
+        {{ plan().missing.length === 1 ? 'Falta' : 'Faltam' }} {{ plan().missing.length }} {{ plan().missing.length === 1 ? 'item' : 'itens' }} (não entram no total):
         <strong>{{ missingNames() }}</strong>
       </p>
     }

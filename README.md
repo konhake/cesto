@@ -1,7 +1,7 @@
 # Cesto
 
 Compara os folhetos dos supermercados e diz onde a tua lista de compras fica mais barata, numa só loja ou repartida por 2–3.
-Uso pessoal, sem contas, sem custos. A lista fica só no dispositivo.
+Uso pessoal, sem custos. As ofertas veem-se sem conta; a lista pede conta (Firebase Spark, grátis) e pode ser partilhada com a família. Sem Firebase configurado, a lista fica só no dispositivo. Ver [docs/contas-firebase.md](docs/contas-firebase.md).
 
 Lojas com dados: **Aldi, Auchan, Lidl, Continente, Pingo Doce**. As razões para as outras estão em [docs/viabilidade-fontes.md](docs/viabilidade-fontes.md).
 
