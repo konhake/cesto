@@ -1,9 +1,9 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { IonButton, IonContent, IonHeader, IonIcon, IonInput, IonItem, IonList, IonSpinner, IonTitle, IonToolbar } from '@ionic/angular';
-import { authMessage, checkSignIn, checkSignUp } from '../../../shared/auth-errors';
-import { AuthService } from '../core/auth.service';
+import { IonButton, IonContent, IonHeader, IonIcon, IonInput, IonItem, IonList, IonSpinner, IonTitle, IonToolbar, ToastController } from '@ionic/angular';
+import { type AuthMethod, checkSignIn, checkSignUp } from '../../../shared/auth-errors';
+import { AuthService, type LastAuthError } from '../core/auth.service';
 
 type Mode = 'entrar' | 'criar' | 'recuperar';
 
@@ -46,6 +46,13 @@ type Mode = 'entrar' | 'criar' | 'recuperar';
           </ion-list>
           @if (error(); as e) {
             <p class="field-error" role="alert">{{ e }}</p>
+            @if (tech(); as t) {
+              <details class="tech">
+                <summary>Detalhes técnicos</summary>
+                <pre>{{ t.report }}</pre>
+                <ion-button size="small" fill="clear" (click)="copyTech(t.report)"><ion-icon slot="start" name="copy-outline" />Copiar</ion-button>
+              </details>
+            }
           }
           @if (info(); as i) {
             <p class="note" role="status">{{ i }}</p>
@@ -79,6 +86,9 @@ type Mode = 'entrar' | 'criar' | 'recuperar';
     </ion-content>
   `,
   styles: `
+    .tech { margin: 0 16px 10px; font-size: 0.8rem; color: var(--cesto-muted); }
+    .tech summary { cursor: pointer; padding: 12px 0; }
+    .tech pre { white-space: pre-wrap; word-break: break-word; user-select: text; margin: 0; padding: 8px; border-radius: 8px; background: var(--cesto-soft); }
     .narrow { max-width: 460px; margin: 0 auto; padding: 8px 16px 32px; }
     .lead { margin: 16px 4px; line-height: 1.45; }
     .main { margin-top: 16px; min-height: 48px; }
@@ -92,6 +102,7 @@ export class EntrarPage {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly toast = inject(ToastController);
 
   protected readonly mode = signal<Mode>((this.route.snapshot.data['mode'] as Mode) ?? 'entrar');
   protected readonly title = computed(() => ({ entrar: 'Entrar', criar: 'Criar conta', recuperar: 'Recuperar palavra-passe' })[this.mode()]);
@@ -101,6 +112,23 @@ export class EntrarPage {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly info = signal<string | null>(null);
+  /** Código e mensagem reais do último erro nesta página (para copiar). */
+  protected readonly tech = signal<LastAuthError | null>(null);
+
+  private fail(e: unknown, method: AuthMethod): void {
+    const r = this.auth.recordError(e, method);
+    this.error.set(r.message); // null quando a pessoa cancelou: não se mostra nada
+    this.tech.set(r.message ? r : null);
+  }
+
+  protected async copyTech(text: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(text);
+      await (await this.toast.create({ message: 'Detalhes copiados.', duration: 2000 })).present();
+    } catch {
+      await (await this.toast.create({ message: 'Não deu para copiar. Seleciona o texto à mão.', duration: 3000 })).present();
+    }
+  }
 
   /** Para onde voltar depois de entrar (ex.: um convite). */
   protected back(): Record<string, string> {
@@ -117,6 +145,7 @@ export class EntrarPage {
 
   protected async submit(): Promise<void> {
     this.error.set(null);
+    this.tech.set(null);
     this.info.set(null);
     const m = this.mode();
     const problem =
@@ -137,7 +166,7 @@ export class EntrarPage {
       }
       await this.done();
     } catch (e) {
-      this.error.set(authMessage(e));
+      this.fail(e, 'email');
     } finally {
       this.busy.set(false);
     }
@@ -145,12 +174,13 @@ export class EntrarPage {
 
   protected async google(): Promise<void> {
     this.error.set(null);
+    this.tech.set(null);
     this.busy.set(true);
     try {
       await this.auth.signInWithGoogle();
       await this.done();
     } catch (e) {
-      this.error.set(authMessage(e));
+      this.fail(e, 'google');
     } finally {
       this.busy.set(false);
     }

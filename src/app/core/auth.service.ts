@@ -14,7 +14,26 @@ import {
   type User,
 } from 'firebase/auth';
 import { deleteDoc, doc, getDoc, onSnapshot, serverTimestamp, setDoc, updateDoc, type Unsubscribe } from 'firebase/firestore';
+import { type AuthErrorInfo, type AuthMethod, describeAuthError, technicalReport } from '../../../shared/auth-errors';
 import { accountsEnabled, firebaseAuth, firestore } from './firebase';
+
+/** Último erro de entrada, guardado no dispositivo para "Detalhes técnicos" / Diagnóstico. */
+export interface LastAuthError extends AuthErrorInfo {
+  method: AuthMethod;
+  where: 'android' | 'web';
+  at: string;
+  report: string;
+}
+
+const LAST_ERROR_KEY = 'cesto.ultimo-erro-login';
+
+function readLastError(): LastAuthError | null {
+  try {
+    return JSON.parse(localStorage.getItem(LAST_ERROR_KEY) ?? 'null') as LastAuthError | null;
+  } catch {
+    return null;
+  }
+}
 
 export interface Profile {
   displayName: string;
@@ -33,6 +52,7 @@ export class AuthService {
   /** undefined = ainda a verificar a sessão guardada. */
   readonly user = signal<User | null | undefined>(this.enabled ? undefined : null);
   readonly profile = signal<Profile | null>(null);
+  readonly lastError = signal<LastAuthError | null>(readLastError());
   readonly ready = computed(() => this.user() !== undefined);
   readonly signedIn = computed(() => !!this.user());
   readonly uid = computed(() => this.user()?.uid ?? null);
@@ -98,6 +118,31 @@ export class AuthService {
     await this.ensureProfile(c.user, name.trim());
   }
 
+  /**
+   * Regista um erro de entrada: escreve o código real na consola, guarda-o para o
+   * Diagnóstico e devolve a mensagem curta (null = a pessoa cancelou, não mostrar nada).
+   */
+  recordError(e: unknown, method: AuthMethod): LastAuthError {
+    const native = Capacitor.isNativePlatform();
+    const info = describeAuthError(e, { method, native });
+    const where = native ? 'android' : 'web';
+    const at = new Date();
+    console.warn(`[Cesto] erro ao entrar (${method}, ${where}): code=${info.code || '(sem código)'} message=${info.detail}`, e);
+    const last: LastAuthError = { ...info, method, where, at: at.toISOString(), report: technicalReport(info, `${where} · ${method}`, at) };
+    // cancelar não apaga o último erro "a sério"
+    if (info.message !== null) {
+      this.lastError.set(last);
+      localStorage.setItem(LAST_ERROR_KEY, JSON.stringify(last));
+    }
+    return last;
+  }
+
+  clearLastError(): void {
+    this.lastError.set(null);
+    localStorage.removeItem(LAST_ERROR_KEY);
+  }
+
+  /** Google: na app Android com o plugin nativo; na web com janela (popup). Nunca signInWithRedirect. */
   async signInWithGoogle(): Promise<void> {
     const auth = firebaseAuth();
     let user: User;

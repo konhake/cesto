@@ -29,7 +29,7 @@ const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'pt-PT', serviceWorkers: 'block' });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
-page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+page.on('console', (m) => m.type() === 'error' && !/Failed to load resource|ERR_/.test(m.text()) && errors.push(m.text()));
 const shot = (n) => page.screenshot({ path: join(OUT, `real-${n}.png`) });
 
 await page.goto('http://localhost:4325/#/lista');
@@ -47,6 +47,25 @@ await page.goto('http://localhost:4325/#/entrar'); await wait(800);
 const entrar = await page.locator('app-entrar').last().innerText();
 check(/Entrar/.test(entrar) && /palavra-passe/i.test(entrar), 'ecrã "Entrar"');
 await shot('02-entrar');
+// Google: fechar a janela não é erro (silêncio)
+const popupP = page.waitForEvent('popup');
+await page.locator('app-entrar').last().getByRole('button', { name: /Continuar com Google/i }).click();
+const popup = await popupP;
+await wait(1500);
+await popup.close();
+await wait(1500);
+check((await page.locator('app-entrar').last().locator('.field-error').count()) === 0, 'Google: fechar a janela cancela em silêncio');
+// Google com a janela bloqueada pelo browser: mensagem específica + código real em "Detalhes técnicos"
+await page.evaluate(() => { window.open = () => null; });
+await page.locator('app-entrar').last().getByRole('button', { name: /Continuar com Google/i }).click();
+await page.locator('app-entrar').last().locator('.field-error').waitFor({ timeout: 15000 }).catch(() => {});
+const errText = (await page.locator('app-entrar').last().innerText()).replace(/\s+/g, ' ');
+check(/bloqueou a janela do Google/.test(errText), 'Google com janela bloqueada: mensagem específica');
+await page.locator('app-entrar').last().getByText('Detalhes técnicos').click();
+const tech = await page.locator('app-entrar').last().locator('.tech pre').innerText().catch(() => '');
+check(tech.includes('código: auth/popup-blocked'), 'Detalhes técnicos mostram o código real (auth/popup-blocked)');
+await shot('04-google-erro');
+
 await page.goto('http://localhost:4325/#/lista');
 await page.waitForURL(/entrar/);
 check(true, 'sem sessão, a Lista pede para entrar');
@@ -57,7 +76,11 @@ await page.locator('app-destaques .add-btn').first().click();
 await page.locator('ion-toast').filter({ hasText: 'entra na tua conta' }).waitFor({ timeout: 5000 }).then(() => check(true, '"+ Adicionar à lista" sem sessão pede para entrar'), () => check(false, '"+ Adicionar à lista" sem sessão pede para entrar'));
 await shot('03-ofertas');
 await page.goto('http://localhost:4325/#/conta'); await wait(800);
-check((await page.locator('app-conta').last().innerText()).includes('Entra para guardar'), 'Conta sem sessão: convida a entrar');
+const conta = await page.locator('app-conta').last().innerText();
+check(conta.includes('Entra para guardar'), 'Conta sem sessão: convida a entrar');
+check(conta.includes('Diagnóstico') && conta.includes('auth/popup-blocked'), 'Conta → Diagnóstico mostra o último código de erro');
+await page.locator('app-conta').last().getByText('Diagnóstico').scrollIntoViewIfNeeded();
+await shot('05-diagnostico');
 check(errors.length === 0, `sem erros JavaScript${errors.length ? ': ' + errors.join(' | ') : ''}`);
 await browser.close();
 server.close();

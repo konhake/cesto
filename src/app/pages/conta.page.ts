@@ -16,9 +16,11 @@ import {
   IonTitle,
   IonToggle,
   IonToolbar,
+  ToastController,
 } from '@ionic/angular';
 import type { StoreIndexEntry } from '../../../shared/offer';
 import { isNativeApp } from '../core/data-source';
+import { AuthService } from '../core/auth.service';
 import { DataService } from '../core/data.service';
 import { ddmm, ddmmHora } from '../core/format';
 import { SettingsService, type Theme } from '../core/settings.service';
@@ -133,6 +135,22 @@ import { ContaResumoComponent } from '../ui/conta-resumo.component';
           <ion-segment-button value="escuro"><ion-label>Escuro</ion-label></ion-segment-button>
         </ion-segment>
 
+        @if (auth.enabled) {
+          <ion-list-header>Diagnóstico</ion-list-header>
+          @if (auth.lastError(); as le) {
+            <div class="diag">
+              <p class="small">Último erro ao entrar ({{ le.method === 'google' ? 'Google' : 'email' }}, {{ when(le.at) }}):</p>
+              <pre>{{ le.report }}</pre>
+              <div class="row">
+                <ion-button size="small" fill="outline" (click)="copy(le.report)"><ion-icon slot="start" name="copy-outline" />Copiar</ion-button>
+                <ion-button size="small" fill="clear" (click)="auth.clearLastError()">Limpar</ion-button>
+              </div>
+            </div>
+          } @else {
+            <p class="muted small pad">Sem erros ao entrar registados neste dispositivo.</p>
+          }
+        }
+
         <p class="muted tiny pad about">
           Os dados vêm dos folhetos e lojas online públicos, atualizados automaticamente algumas vezes por semana.
           Os preços podem variar em cada loja física. Uso pessoal.
@@ -150,6 +168,10 @@ import { ContaResumoComponent } from '../ui/conta-resumo.component';
     .reload { padding: 12px 16px; }
     .theme { margin: 4px 16px 12px; width: auto; }
     .about { margin-top: 20px; }
+    .diag { padding: 0 16px; }
+    .diag p { margin: 0 0 6px; }
+    .diag pre { white-space: pre-wrap; word-break: break-word; user-select: text; font-size: 0.8rem; margin: 0; padding: 8px; border-radius: 8px; background: var(--cesto-soft); }
+    .diag .row { display: flex; gap: 8px; margin: 6px 0 8px; }
   `,
 })
 export class ContaPage {
@@ -157,6 +179,17 @@ export class ContaPage {
   protected readonly data = inject(DataService);
   protected readonly settings = inject(SettingsService);
   protected readonly ddmm = ddmm;
+  protected readonly auth = inject(AuthService);
+  private readonly toast = inject(ToastController);
+
+  protected async copy(text: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(text);
+      await (await this.toast.create({ message: 'Detalhes copiados.', duration: 2000 })).present();
+    } catch {
+      await (await this.toast.create({ message: 'Não deu para copiar. Seleciona o texto à mão.', duration: 3000 })).present();
+    }
+  }
 
   protected readonly available = computed(() => this.data.allStores().filter((s) => s.file));
   protected readonly unavailable = computed(() => this.data.allStores().filter((s) => !s.file));
