@@ -8,12 +8,12 @@
  * Enquanto `apiKey` estiver vazio, a app funciona como antes: listas só neste dispositivo.
  */
 export const firebaseConfig = {
-  apiKey: '',
-  authDomain: '',
-  projectId: '',
-  storageBucket: '',
-  messagingSenderId: '',
-  appId: '',
+  apiKey: 'AIzaSyCuTZhGEgBU2ltqft0nYMNqMLoaPCtrwb4',
+  authDomain: 'cesto-app-2f32b.firebaseapp.com',
+  projectId: 'cesto-app-2f32b',
+  storageBucket: 'cesto-app-2f32b.firebasestorage.app',
+  messagingSenderId: '160991361858',
+  appId: '1:160991361858:web:361cb4119d0d06b900a6db',
 };
 
 declare const CESTO_EMULATORS: boolean;
@@ -23,3 +23,8 @@ declare const CESTO_EMULATORS: boolean;
  * os testes ligam-no ao compilar com --define "CESTO_EMULATORS=true".
  */
 export const useEmulators: boolean = typeof CESTO_EMULATORS !== 'undefined' ? CESTO_EMULATORS : false;
+
+declare const CESTO_SEM_CONTAS: boolean;
+
+/** Só para os testes e2e antigos (lista no dispositivo): compila com --define "CESTO_SEM_CONTAS=true". */
+export const withoutAccounts: boolean = typeof CESTO_SEM_CONTAS !== 'undefined' ? CESTO_SEM_CONTAS : false;

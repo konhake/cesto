@@ -11,7 +11,7 @@
     "scrape": "tsx scraper/src/run.ts",
     "scrape:try": "tsx scraper/src/try.ts",
     "test:logic": "vitest run --config vitest.logic.config.mts",
-    "e2e": "node e2e/fluxo.mjs && node e2e/editar.mjs",
+    "e2e": "ng build --configuration production --define \"CESTO_SEM_CONTAS=true\" --output-path dist-e2e-local && node e2e/fluxo.mjs && node e2e/editar.mjs",
     "android:sync": "ng build --configuration production && cap sync android",
     "android:apk": "node scripts/android-apk.mjs",
     "test:rules": "node scripts/emulators.mjs \"npx vitest run --config vitest.rules.config.mts\" firestore",

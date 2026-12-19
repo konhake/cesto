@@ -1,11 +1,11 @@
-// Teste de ponta a ponta + screenshots. Uso: npm run e2e (depois de npm run build:prod)
+// Teste de ponta a ponta + screenshots, no modo sem contas. Uso: npm run e2e
 // Serve dist/cesto/browser num servidor local e percorre o fluxo principal em 4 combinações.
 import { chromium } from 'playwright';
 import { createServer } from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 
-const ROOT = join(import.meta.dirname, '..', 'dist', 'cesto', 'browser');
+const ROOT = join(import.meta.dirname, '..', 'dist-e2e-local', 'browser');
 const OUT = join(import.meta.dirname, 'screenshots');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml' };
 

@@ -15,12 +15,12 @@ import {
   persistentLocalCache,
   persistentMultipleTabManager,
 } from 'firebase/firestore';
-import { firebaseConfig, useEmulators } from '../../environments/environment';
+import { firebaseConfig, useEmulators, withoutAccounts } from '../../environments/environment';
 
 const EMULATOR_CONFIG = { apiKey: 'demo-key', authDomain: 'demo-cesto.firebaseapp.com', projectId: 'demo-cesto', appId: 'demo-app' };
 
 /** Há contas? (configuração preenchida ou emuladores ligados) */
-export const accountsEnabled = (): boolean => useEmulators || !!firebaseConfig.apiKey;
+export const accountsEnabled = (): boolean => useEmulators || (!withoutAccounts && !!firebaseConfig.apiKey);
 
 let app: FirebaseApp | null = null;
 let auth: Auth | null = null;
