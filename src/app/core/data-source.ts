@@ -83,3 +83,30 @@ export async function readSnapshot(): Promise<Snapshot | null> {
     return null;
   }
 }
+
+/** Guardar/ler outros dados no mesmo IndexedDB (ex.: combustíveis para usar offline). */
+export async function kvSet(key: string, value: unknown): Promise<void> {
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).put(value, key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  db.close();
+}
+
+export async function kvGet<T>(key: string): Promise<T | null> {
+  try {
+    const db = await openDb();
+    const v = await new Promise<T | undefined>((resolve, reject) => {
+      const req = db.transaction(STORE, 'readonly').objectStore(STORE).get(key);
+      req.onsuccess = () => resolve(req.result as T | undefined);
+      req.onerror = () => reject(req.error);
+    });
+    db.close();
+    return v ?? null;
+  } catch {
+    return null;
+  }
+}

@@ -1,7 +1,7 @@
 import { Component } from '@angular/core';
 import { IonIcon, IonLabel, IonTabBar, IonTabButton, IonTabs } from '@ionic/angular';
 
-/** Três separadores, sempre com ícone e nome. */
+/** Quatro separadores, sempre com ícone e nome. */
 @Component({
   selector: 'app-tabs',
   imports: [IonTabs, IonTabBar, IonTabButton, IonIcon, IonLabel],
@@ -15,6 +15,10 @@ import { IonIcon, IonLabel, IonTabBar, IonTabButton, IonTabs } from '@ionic/angu
         <ion-tab-button tab="cesto" href="#/cesto">
           <ion-icon name="basket-outline" aria-hidden="true" />
           <ion-label>Cesto</ion-label>
+        </ion-tab-button>
+        <ion-tab-button tab="combustivel" href="#/combustivel">
+          <ion-icon name="car-outline" aria-hidden="true" />
+          <ion-label>Combustível</ion-label>
         </ion-tab-button>
         <ion-tab-button tab="conta" href="#/conta">
           <ion-icon name="person-circle-outline" aria-hidden="true" />

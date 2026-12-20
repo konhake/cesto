@@ -18,7 +18,7 @@
         "Até 250 L por mês"
       ],
       "requiresCard": "combina-1",
-      "cardLabel": "COMBINA 1 (Cartão Continente + Mundo Galp)",
+      "cardLabel": "COMBINA 1 (Continente + Mundo Galp)",
       "sourceUrl": "https://feed.continente.pt/combina",
       "verifiedAt": "2026-12-20"
     },
@@ -38,7 +38,7 @@
         "Até 250 L por mês"
       ],
       "requiresCard": "combina-2",
-      "cardLabel": "COMBINA 2 (Cartão Continente + Mundo Galp)",
+      "cardLabel": "COMBINA 2 (Continente + Mundo Galp)",
       "sourceUrl": "https://feed.continente.pt/combina",
       "verifiedAt": "2026-12-20"
     },
@@ -58,7 +58,7 @@
         "Até 250 L por mês"
       ],
       "requiresCard": "combina-3",
-      "cardLabel": "COMBINA 3 (Cartão Continente + Mundo Galp)",
+      "cardLabel": "COMBINA 3 (Continente + Mundo Galp)",
       "sourceUrl": "https://feed.continente.pt/combina",
       "verifiedAt": "2026-12-20"
     },

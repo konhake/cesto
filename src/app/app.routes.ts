@@ -16,6 +16,7 @@ export const routes: Routes = [
       { path: 'ofertas', loadComponent: () => import('./pages/ofertas.page').then((m) => m.OfertasPage) },
       { path: 'ofertas/seccao/:id', loadComponent: () => import('./pages/ofertas-seccao.page').then((m) => m.OfertasSeccaoPage) },
       { path: 'cesto', canActivate: [authGuard], loadComponent: () => import('./pages/cesto.page').then((m) => m.CestoPage) },
+      { path: 'combustivel', loadComponent: () => import('./pages/combustivel.page').then((m) => m.CombustivelPage) },
       { path: 'conta', loadComponent: () => import('./pages/conta.page').then((m) => m.ContaPage) },
       { path: 'conta/familia', canActivate: [authGuard], loadComponent: () => import('./pages/familia.page').then((m) => m.FamiliaPage) },
       // nomes antigos (links e atalhos guardados continuam a funcionar)

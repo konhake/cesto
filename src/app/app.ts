@@ -42,6 +42,11 @@ import {
   calendarOutline,
   chevronDownOutline,
   helpOutline,
+  carOutline,
+  locateOutline,
+  locationOutline,
+  mapOutline,
+  navigateOutline,
   contrastOutline,
   ticketOutline,
   fileTrayFullOutline,
@@ -73,6 +78,7 @@ import { SettingsService } from './core/settings.service';
 export class App {
   constructor() {
     addIcons({
+      carOutline, locateOutline, locationOutline, mapOutline, navigateOutline,
       chevronDownOutline, helpOutline, calendarOutline, ticketOutline, contrastOutline, archiveOutline, fileTrayFullOutline, trendingDownOutline, nutritionOutline, restaurantOutline, fishOutline, pizzaOutline, eggOutline, cafeOutline, wineOutline, snowOutline, sparklesOutline, pricetagsOutline, chevronBackOutline, arrowBackOutline,
       addOutline, alertCircleOutline, arrowUndoOutline, basketOutline, cardOutline, checkmarkCircle, checkmarkOutline,
       chevronForwardOutline, closeOutline, cloudDownloadOutline, cloudOfflineOutline, createOutline, documentTextOutline,
