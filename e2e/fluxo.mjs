@@ -51,7 +51,15 @@ for (const c of combos) {
 
   const toastGone = async () => {
     await page.waitForTimeout(300);
-    for (const t of await page.locator('ion-toast').all()) await t.evaluate((el) => el.dismiss?.()).catch(() => {});
+    // desliza o aviso para cima (como o utilizador) para o fechar
+    for (const t of await page.locator('app-toast-host .toast:not(.leaving)').all()) {
+      const b = await t.boundingBox().catch(() => null);
+      if (!b) continue;
+      await page.mouse.move(b.x + 20, b.y + b.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(b.x + 20, b.y - 60, { steps: 4 });
+      await page.mouse.up();
+    }
     await page.waitForTimeout(300);
   };
 
@@ -61,7 +69,7 @@ for (const c of combos) {
   await page.waitForTimeout(400);
   const home = await page.locator('app-ofertas ion-content').innerText();
   check(page.url().includes('/ofertas'), `${tag} abre nas Ofertas`);
-  check((await page.locator('ion-tab-button').count()) === 3, `${tag} 3 separadores (Ofertas, Cesto, Conta)`);
+  check((await page.locator('ion-tab-button').count()) === 4, `${tag} 4 separadores (Ofertas, Cesto, Combustível, Conta)`);
   check(home.includes('Melhores poupanças desta semana'), `${tag} bloco "Melhores poupanças desta semana"`);
   check((await page.locator('app-ofertas h2.sec').count()) >= 6, `${tag} secções por tipo de produto`);
   check(/Mais barato no .+: .*€\/(kg|l|un)/.test(home), `${tag} cartões respondem "Mais barato no X: €/kg"`);
@@ -87,8 +95,8 @@ for (const c of combos) {
       await shot('02-adicionar');
     }
     await page.locator('app-add-sheet .go').click();
-    await page.locator('ion-toast').last().waitFor();
-    const msg = await page.locator('ion-toast').last().evaluate((t) => t.message);
+    await page.locator('app-toast-host .toast:not(.leaving)').last().waitFor();
+    const msg = await page.locator('app-toast-host .toast:not(.leaving)').last().evaluate((t) => t.querySelector('.msg')?.textContent ?? '');
     if (i === 0) check(msg === 'Adicionado ao cesto', `${tag} aviso "Adicionado ao cesto" com Desfazer`);
     await toastGone();
   }
@@ -153,8 +161,8 @@ for (const c of combos) {
   const rep = page.locator('app-basket-options .opt', { hasText: 'Repartir' });
   const pickRep = (await rep.count()) > 0;
   await (pickRep ? rep.first() : page.locator('app-basket-options .opt').first()).click();
-  await page.locator('ion-toast').last().waitFor();
-  const t = await page.locator('ion-toast').last().evaluate((el) => el.message);
+  await page.locator('app-toast-host .toast:not(.leaving)').last().waitFor();
+  const t = await page.locator('app-toast-host .toast:not(.leaving)').last().evaluate((el) => el.querySelector('.msg')?.textContent ?? '');
   check(/Cesto organizado|Já estava/.test(t), `${tag} escolher ${pickRep ? '"Repartir"' : 'a opção'} muda as lojas (${t})`);
   await toastGone();
   await shot('07-cesto-repartido');

@@ -113,7 +113,7 @@ for (const scheme of ['light', 'dark']) {
   await page.waitForSelector('#arranque', { state: 'detached', timeout: 12000 });
   const a = await page.evaluate(() => window.__arr);
   check(a.sair >= 7900 && a.sair <= 8800, `[preso] sai sozinho aos 8 s (${Math.round(a.sair)} ms)`);
-  const t = await page.locator('ion-toast').first().evaluate((e) => e.message).catch(() => '');
+  const t = await page.locator('app-toast-host .toast:not(.leaving)').first().evaluate((e) => e.querySelector('.msg')?.textContent ?? '').catch(() => '');
   check(/Ainda a carregar os folhetos/.test(t), `[preso] aviso discreto ("${t}")`);
   await page.screenshot({ path: join(OUT, 'preso-8s.png') });
   await ctx.close();

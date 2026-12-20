@@ -21,7 +21,6 @@ import {
   IonToggle,
   IonToolbar,
   ModalController,
-  ToastController,
 } from '@ionic/angular';
 import type { Choice, ListItem } from '../../../shared/compare';
 import { AMOUNT_STEP, AMOUNT_UNITS, amountOf, applyAmount, convertAmount, formatAmount, parseAmount, unitConflict } from '../../../shared/amount';
@@ -32,6 +31,7 @@ import { DataService } from '../core/data.service';
 import { eur } from '../core/format';
 import { ListsService, pinFrom } from '../core/lists.service';
 import { OfferLineComponent } from './offer-line.component';
+import { ToastService } from '../core/toast.service';
 
 @Component({
   selector: 'app-item-editor',
@@ -237,7 +237,7 @@ export class ItemEditorComponent implements OnInit {
   private readonly lists = inject(ListsService);
   // não pode chamar-se `modal`: o Ionic usa esse nome nos componentes abertos num ion-modal
   private readonly modalCtrl = inject(ModalController);
-  private readonly toast = inject(ToastController);
+  private readonly toast = inject(ToastService);
 
   protected readonly eur = eur;
   protected readonly units = AMOUNT_UNITS;
@@ -363,7 +363,7 @@ export class ItemEditorComponent implements OnInit {
       await this.modalCtrl.dismiss(final, 'save');
     } catch (e) {
       console.error('Cesto: não foi possível guardar o item', e);
-      await (await this.toast.create({ message: 'Não foi possível guardar. Tenta outra vez.', duration: 3500, color: 'danger' })).present();
+      this.toast.error('Não foi possível guardar. Tenta outra vez.');
     } finally {
       this.saving.set(false);
     }

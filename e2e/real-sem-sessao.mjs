@@ -73,7 +73,7 @@ await page.goto('http://localhost:4325/#/ofertas');
 await page.locator('app-ofertas app-group-card').first().waitFor({ timeout: 20000 });
 check(true, 'sem sessão, as Ofertas mostram os folhetos');
 await page.locator('app-ofertas app-group-card ion-button.add').first().click();
-await page.locator('ion-toast').filter({ hasText: 'entra na tua conta' }).waitFor({ timeout: 5000 }).then(() => check(true, '"Adicionar ao cesto" sem sessão pede para entrar'), () => check(false, '"Adicionar ao cesto" sem sessão pede para entrar'));
+await page.locator('app-toast-host .toast:not(.leaving)').filter({ hasText: 'entra na tua conta' }).waitFor({ timeout: 5000 }).then(() => check(true, '"Adicionar ao cesto" sem sessão pede para entrar'), () => check(false, '"Adicionar ao cesto" sem sessão pede para entrar'));
 await shot('03-ofertas');
 await page.goto('http://localhost:4325/#/conta'); await wait(800);
 const conta = await page.locator('app-conta').last().innerText();

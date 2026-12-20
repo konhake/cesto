@@ -1,10 +1,11 @@
 import { Component, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { AlertController, IonButton, IonIcon, IonItem, IonLabel, IonList, IonListHeader, ToastController } from '@ionic/angular';
+import { AlertController, IonButton, IonIcon, IonItem, IonLabel, IonList, IonListHeader } from '@ionic/angular';
 import { authMessage } from '../../../shared/auth-errors';
 import { AuthService } from '../core/auth.service';
 import { FamilyService } from '../core/family.service';
 import { ListsService, readLocalLists } from '../core/lists.service';
+import { ToastService } from '../core/toast.service';
 
 /** Topo da página Conta: quem está ligado, plano familiar, sair e apagar conta. */
 @Component({
@@ -74,7 +75,7 @@ export class ContaResumoComponent {
   protected readonly auth = inject(AuthService);
   protected readonly family = inject(FamilyService);
   private readonly alert = inject(AlertController);
-  private readonly toast = inject(ToastController);
+  private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   private readonly lists = inject(ListsService);
   protected readonly busy = signal(false);
@@ -97,7 +98,9 @@ export class ContaResumoComponent {
   }
 
   private async say(message: string, color?: string): Promise<void> {
-    await (await this.toast.create({ message, duration: 3000, color })).present();
+    if (color === 'danger') this.toast.error(message);
+    else if (color === 'warning') this.toast.warn(message);
+    else this.toast.info(message);
   }
 
   protected async rename(): Promise<void> {

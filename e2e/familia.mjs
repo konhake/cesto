@@ -156,7 +156,7 @@ await card.waitFor({ timeout: 15000 });
 const cardName = (await card.locator('.name').innerText()).trim();
 await card.locator('ion-button.add').click();
 await ana.page.locator('app-add-sheet .go').click();
-await ana.page.locator('ion-toast').filter({ hasText: 'Adicionado ao cesto' }).waitFor({ timeout: 5000 });
+await ana.page.locator('app-toast-host .toast:not(.leaving)').filter({ hasText: 'Adicionado ao cesto' }).waitFor({ timeout: 5000 });
 seen = false;
 for (let i = 0; i < 30 && !seen; i++) {
   await wait(300);
@@ -177,7 +177,7 @@ for (let i = 0; i < 30 && !seen; i++) {
   seen = (await text(ana.page, 'app-cesto')).includes('Comprados (1)');
 }
 check(seen, '[ana] vê em tempo real que o Rui marcou o leite');
-const toastText = await ana.page.locator('ion-toast').evaluateAll((ts) => ts.map((t) => t.message ?? '').join(' | '));
+const toastText = await ana.page.locator('app-toast-host .toast:not(.leaving)').evaluateAll((ts) => ts.map((t) => t.querySelector('.msg')?.textContent ?? '').join(' | '));
 check(/Rui marcou leite/.test(toastText), `[ana] aviso discreto "Rui marcou leite" (${toastText.slice(0, 80)})`);
 await ana.shot('09-tempo-real');
 
@@ -224,7 +224,7 @@ await ana.page.waitForURL(/ofertas/);
 check((await text(ana.page)).length > 0, '[ana] sem sessão, as Ofertas continuam visíveis');
 await ana.page.locator('app-ofertas app-group-card ion-button.add').first().waitFor({ timeout: 15000 });
 await ana.page.locator('app-ofertas app-group-card ion-button.add').first().click();
-await ana.page.locator('ion-toast').filter({ hasText: 'entra na tua conta' }).waitFor({ timeout: 5000 }).then(() => true, () => false)
+await ana.page.locator('app-toast-host .toast:not(.leaving)').filter({ hasText: 'entra na tua conta' }).waitFor({ timeout: 5000 }).then(() => true, () => false)
   .then((ok) => check(ok, '[ana] sem sessão, "Adicionar ao cesto" explica que é preciso entrar'));
 await ana.shot('12-ofertas-sem-conta');
 await ana.page.goto(BASE + '#/cesto');

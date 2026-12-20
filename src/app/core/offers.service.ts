@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { ModalController, ToastController } from '@ionic/angular';
+import { ModalController } from '@ionic/angular';
 import { itemFromOffers, itemMatchesGroup } from '../../../shared/basket';
 import type { Offer } from '../../../shared/offer';
 import { buildGroups, compareGroups, type PricedOffer, type ProductGroup, SECTIONS, type SectionId, topSavings } from '../../../shared/product-grouping';
@@ -9,6 +9,7 @@ import { VariantsComponent } from '../ui/variants.component';
 import { CompareService } from './compare.service';
 import { DataService } from './data.service';
 import { ListsService } from './lists.service';
+import { ToastService } from './toast.service';
 
 /** Ofertas da semana agrupadas para comparar, por secção, e o "Adicionar ao cesto". */
 @Injectable({ providedIn: 'root' })
@@ -17,7 +18,7 @@ export class OffersService {
   private readonly data = inject(DataService);
   private readonly lists = inject(ListsService);
   private readonly modalCtrl = inject(ModalController);
-  private readonly toast = inject(ToastController);
+  private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
 
   /** Lojas escolhidas nos chips (null = todas as lojas ativas nas definições). */
@@ -95,12 +96,7 @@ export class OffersService {
     const r = await m.onDidDismiss<AddSheetResult>();
     if (r.role !== 'add' || !r.data) return;
     const item = this.lists.addItem(itemFromOffers(g, r.data.storeId, r.data.qty, variant?.offer));
-    const t = await this.toast.create({
-      message: 'Adicionado ao cesto',
-      duration: 4000,
-      buttons: [{ text: 'Desfazer', handler: () => void this.lists.removeItem(item.id).catch(() => undefined) }],
-    });
-    await t.present();
+    this.toast.undo('Adicionado ao cesto', () => void this.lists.removeItem(item.id).catch(() => undefined));
   }
 
   /** "Ver outras opções (N)": marcas e tamanhos, do mais barato por kg/l/un. */
@@ -118,12 +114,7 @@ export class OffersService {
   /** Sem sessão (com contas ligadas) não há cesto: explica e oferece entrar. */
   private async canAdd(): Promise<boolean> {
     if (this.lists.mode() !== 'off') return true;
-    const t = await this.toast.create({
-      message: 'Para guardar no cesto, entra na tua conta.',
-      duration: 5000,
-      buttons: [{ text: 'Entrar', handler: () => void this.router.navigate(['/entrar'], { queryParams: { voltar: '/ofertas' } }) }],
-    });
-    await t.present();
+    this.toast.action('Para guardar no cesto, entra na tua conta.', 'Entrar', () => void this.router.navigate(['/entrar'], { queryParams: { voltar: '/ofertas' } }));
     return false;
   }
 }

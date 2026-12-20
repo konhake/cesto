@@ -174,7 +174,7 @@ async function save(page) {
   });
   await setAmount(page, '4');
   await save(page);
-  const toast = await page.locator('ion-toast').evaluateAll((ts) => ts.map((t) => t.message ?? '').join(' '));
+  const toast = await page.locator('app-toast-host .toast:not(.leaving)').evaluateAll((ts) => ts.map((t) => t.querySelector('.msg')?.textContent ?? '').join(' '));
   check((await editorOpen(page)) && toast.includes('Não foi possível guardar. Tenta outra vez.'), `erro ao gravar: fica aberto e mostra o aviso (${toast})`);
   await page.close();
 }

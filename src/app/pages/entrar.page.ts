@@ -1,9 +1,10 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { IonButton, IonContent, IonHeader, IonIcon, IonInput, IonItem, IonList, IonSpinner, IonTitle, IonToolbar, ToastController } from '@ionic/angular';
+import { IonButton, IonContent, IonHeader, IonIcon, IonInput, IonItem, IonList, IonSpinner, IonTitle, IonToolbar } from '@ionic/angular';
 import { type AuthMethod, checkSignIn, checkSignUp } from '../../../shared/auth-errors';
 import { AuthService, type LastAuthError } from '../core/auth.service';
+import { ToastService } from '../core/toast.service';
 
 type Mode = 'entrar' | 'criar' | 'recuperar';
 
@@ -102,7 +103,7 @@ export class EntrarPage {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-  private readonly toast = inject(ToastController);
+  private readonly toast = inject(ToastService);
 
   protected readonly mode = signal<Mode>((this.route.snapshot.data['mode'] as Mode) ?? 'entrar');
   protected readonly title = computed(() => ({ entrar: 'Entrar', criar: 'Criar conta', recuperar: 'Recuperar palavra-passe' })[this.mode()]);
@@ -124,9 +125,9 @@ export class EntrarPage {
   protected async copyTech(text: string): Promise<void> {
     try {
       await navigator.clipboard.writeText(text);
-      await (await this.toast.create({ message: 'Detalhes copiados.', duration: 2000 })).present();
+      this.toast.success('Detalhes copiados.');
     } catch {
-      await (await this.toast.create({ message: 'Não deu para copiar. Seleciona o texto à mão.', duration: 3000 })).present();
+      this.toast.warn('Não deu para copiar. Seleciona o texto à mão.');
     }
   }
 

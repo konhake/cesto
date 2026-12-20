@@ -1,11 +1,12 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { AlertController, IonButton, IonContent, IonHeader, IonIcon, IonSpinner, IonTitle, IonToolbar, ToastController } from '@ionic/angular';
+import { AlertController, IonButton, IonContent, IonHeader, IonIcon, IonSpinner, IonTitle, IonToolbar } from '@ionic/angular';
 import { authMessage } from '../../../shared/auth-errors';
 import { FamilyError, type InviteDoc } from '../../../shared/family-ops';
 import { AuthService } from '../core/auth.service';
 import { FamilyService } from '../core/family.service';
 import { ListsService } from '../core/lists.service';
+import { ToastService } from '../core/toast.service';
 
 /** /convite/:code — "Juntar-te ao plano de …?" */
 @Component({
@@ -57,7 +58,7 @@ export class ConvitePage implements OnInit {
   private readonly family = inject(FamilyService);
   private readonly lists = inject(ListsService);
   private readonly alert = inject(AlertController);
-  private readonly toast = inject(ToastController);
+  private readonly toast = inject(ToastService);
 
   protected readonly invite = signal<InviteDoc | null>(null);
   protected readonly error = signal<string | null>(null);
@@ -84,7 +85,7 @@ export class ConvitePage implements OnInit {
     this.busy.set(true);
     try {
       await this.family.join(inv, ids);
-      await (await this.toast.create({ message: `Entraste no plano “${inv.familyName}”.`, duration: 3000 })).present();
+      this.toast.success(`Entraste no plano “${inv.familyName}”.`);
       await this.router.navigateByUrl('/cesto', { replaceUrl: true });
     } catch (e) {
       this.error.set(e instanceof FamilyError ? e.message : authMessage(e));

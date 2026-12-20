@@ -15,7 +15,6 @@ import {
   IonSpinner,
   IonTitle,
   IonToolbar,
-  ToastController,
 } from '@ionic/angular';
 import { authMessage } from '../../../shared/auth-errors';
 import { FamilyError, type InviteDoc } from '../../../shared/family-ops';
@@ -23,6 +22,7 @@ import { expiresLabel, inviteLink, normalizeInviteCode } from '../../../shared/i
 import { AuthService } from '../core/auth.service';
 import { FamilyService } from '../core/family.service';
 import { ListsService } from '../core/lists.service';
+import { ToastService } from '../core/toast.service';
 
 @Component({
   selector: 'app-familia',
@@ -156,7 +156,7 @@ export class FamiliaPage {
   protected readonly family = inject(FamilyService);
   private readonly lists = inject(ListsService);
   private readonly alert = inject(AlertController);
-  private readonly toast = inject(ToastController);
+  private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
 
   protected readonly busy = signal(false);
@@ -169,7 +169,9 @@ export class FamiliaPage {
   protected readonly personalNames = computed(() => this.personalLists().map((l) => l.name).join(', '));
 
   private async say(message: string, color?: string): Promise<void> {
-    await (await this.toast.create({ message, duration: 3000, color })).present();
+    if (color === 'danger') this.toast.error(message);
+    else if (color === 'warning') this.toast.warn(message);
+    else this.toast.info(message);
   }
 
   protected expires(i: InviteDoc): string {

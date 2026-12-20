@@ -8,6 +8,14 @@
   --section-gap: 18px;
   /* Combustível: altura única das linhas de postos */
   --fuel-row-h: 5.5rem;
+  /* Movimento: todas as animações usam estes valores (só transform/opacity). Ver docs/design-tokens.md. */
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --dur-fast: 140ms;
+  --dur-base: 240ms;
+  --dur-slow: 360ms;
+  --press-scale: 0.97;
   --ion-font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --ion-color-primary: #2f6f57;
   --ion-color-primary-rgb: 47, 111, 87;
@@ -369,6 +377,22 @@ ion-list-header {
 ion-searchbar.wide {
   max-width: 760px;
   margin: 0 auto;
+}
+
+/* mola "a sério" onde o browser suporta linear() (Chrome 113+, WebView recente); senão fica o cubic-bezier */
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --ease-spring: linear(0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 16.7%, 1.017 19.4%, 1.067, 1.099 24.3%, 1.108 26%, 1.103 28.1%, 1.017 39.5%, 0.996 43.4%, 0.989 50%, 1.001 63.2%, 1);
+  }
+}
+/* movimento reduzido: sem molas nem deslizes, só fades curtos */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ease-spring: ease-out;
+    --dur-base: 120ms;
+    --dur-slow: 160ms;
+    --press-scale: 1;
+  }
 }
 
 /* Esqueleto enquanto os folhetos carregam: só opacity (nada de gradientes animados). */

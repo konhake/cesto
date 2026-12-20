@@ -23,7 +23,6 @@ import {
   IonTitle,
   IonToolbar,
   ModalController,
-  ToastController,
 } from '@ionic/angular';
 import { AMOUNT_STEP, amountOf, applyAmount, formatAmount } from '../../../shared/amount';
 import { type BasketOption, basketOptions, basketPlan, basketSummary, bestOptionId, storeAssignments } from '../../../shared/basket';
@@ -37,6 +36,7 @@ import { FamilyService } from '../core/family.service';
 import { eur } from '../core/format';
 import { type ListSummary, ListsService, parseLine } from '../core/lists.service';
 import { SettingsService } from '../core/settings.service';
+import { ToastService } from '../core/toast.service';
 import { BasketOptionsComponent } from '../ui/basket-options.component';
 import { ItemEditorComponent } from '../ui/item-editor.component';
 
@@ -417,7 +417,7 @@ export class CestoPage {
   private readonly modalCtrl = inject(ModalController);
   private readonly sheet = inject(ActionSheetController);
   private readonly alert = inject(AlertController);
-  private readonly toast = inject(ToastController);
+  private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   protected readonly eur = eur;
 
@@ -627,14 +627,8 @@ export class CestoPage {
     const changed = this.lists.items().filter((i) => moves.has(i.id) && i.filters?.store !== moves.get(i.id));
     await Promise.all(changed.map((i) => this.lists.updateItem(i.id, { filters: { ...(i.filters ?? {}), store: moves.get(i.id)! } }).catch(() => undefined)));
     const where = r.data.stores.map((s) => this.data.storeName(s)).join(' + ');
-    const t = await this.toast.create({
-      message: changed.length ? `Cesto organizado para ${where}` : `Já estava assim: ${where}`,
-      duration: 4000,
-      buttons: changed.length
-        ? [{ text: 'Desfazer', handler: () => changed.forEach((i) => void this.lists.updateItem(i.id, { filters: before.get(i.id) ?? {} }).catch(() => undefined)) }]
-        : [],
-    });
-    await t.present();
+    if (changed.length) this.toast.undo(`Cesto organizado para ${where}`, () => changed.forEach((i) => void this.lists.updateItem(i.id, { filters: before.get(i.id) ?? {} }).catch(() => undefined)));
+    else this.toast.info(`Já estava assim: ${where}`);
   }
 
   protected async remove(item: ListItem): Promise<void> {
@@ -644,12 +638,7 @@ export class CestoPage {
     } catch {
       return;
     }
-    const t = await this.toast.create({
-      message: `“${item.name}” apagado`,
-      duration: 4000,
-      buttons: [{ text: 'Desfazer', handler: () => void this.lists.restoreItem(item, index).catch(() => undefined) }],
-    });
-    await t.present();
+    this.toast.undo(`“${item.name}” apagado`, () => void this.lists.restoreItem(item, index).catch(() => undefined));
   }
 
   protected async clearDone(): Promise<void> {
@@ -659,12 +648,7 @@ export class CestoPage {
     } catch {
       return;
     }
-    const t = await this.toast.create({
-      message: `${gone.length} ${gone.length === 1 ? 'item limpo' : 'itens limpos'}`,
-      duration: 4000,
-      buttons: [{ text: 'Desfazer', handler: () => gone.forEach((i, n) => void this.lists.restoreItem(i, n).catch(() => undefined)) }],
-    });
-    await t.present();
+    this.toast.undo(`${gone.length} ${gone.length === 1 ? 'item limpo' : 'itens limpos'}`, () => gone.forEach((i, n) => void this.lists.restoreItem(i, n).catch(() => undefined)));
   }
 
   protected async menu(): Promise<void> {
@@ -688,7 +672,7 @@ export class CestoPage {
   }
 
   private async say(message: string): Promise<void> {
-    await (await this.toast.create({ message, duration: 2500 })).present();
+    this.toast.info(message);
   }
 
   protected async newList(): Promise<void> {
@@ -739,12 +723,7 @@ export class CestoPage {
     } catch {
       return;
     }
-    const t = await this.toast.create({
-      message: `“${l.name}” arquivada`,
-      duration: 4000,
-      buttons: [{ text: 'Desfazer', handler: () => void this.lists.setArchived(l, false).catch(() => undefined) }],
-    });
-    await t.present();
+    this.toast.undo(`“${l.name}” arquivada`, () => void this.lists.setArchived(l, false).catch(() => undefined));
   }
 
   private async showArchived(): Promise<void> {
@@ -764,30 +743,13 @@ export class CestoPage {
     await s.present();
   }
 
+  /** Apagar é reversível: sem diálogo, com "Desfazer" no aviso. */
   private async deleteList(): Promise<void> {
     const l = this.lists.active();
-    const n = this.lists.items().length;
-    const a = await this.alert.create({
-      header: 'Apagar lista?',
-      message: `A lista “${l.name}” e os seus ${n} ${n === 1 ? 'item' : 'itens'} deixam de existir${l.shared ? ' para toda a família' : ''}.`,
-      buttons: [
-        { text: 'Cancelar', role: 'cancel' },
-        {
-          text: 'Apagar',
-          role: 'destructive',
-          handler: () => {
-            void this.lists.deleteList(l).then(
-              async (undo) => {
-                const t = await this.toast.create({ message: `“${l.name}” apagada`, duration: 5000, buttons: [{ text: 'Desfazer', handler: () => void undo().catch(() => undefined) }] });
-                await t.present();
-              },
-              () => undefined,
-            );
-          },
-        },
-      ],
-    });
-    await a.present();
+    await this.lists.deleteList(l).then(
+      (undo) => this.toast.undo(`“${l.name}” apagada${l.shared ? ' para toda a família' : ''}`, () => void undo().catch(() => undefined)),
+      () => undefined,
+    );
   }
 
   private async share(text: string, ok: string): Promise<void> {

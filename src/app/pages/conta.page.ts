@@ -17,7 +17,6 @@ import {
   IonTitle,
   IonToggle,
   IonToolbar,
-  ToastController,
 } from '@ionic/angular';
 import type { StoreIndexEntry } from '../../../shared/offer';
 import { isNativeApp } from '../core/data-source';
@@ -26,6 +25,7 @@ import { DataService } from '../core/data.service';
 import { ddmm, ddmmHora } from '../core/format';
 import { SettingsService, type Theme } from '../core/settings.service';
 import { ContaResumoComponent } from '../ui/conta-resumo.component';
+import { ToastService } from '../core/toast.service';
 
 @Component({
   selector: 'app-conta',
@@ -211,7 +211,7 @@ export class ContaPage {
   protected readonly settings = inject(SettingsService);
   protected readonly ddmm = ddmm;
   protected readonly auth = inject(AuthService);
-  private readonly toast = inject(ToastController);
+  private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
 
   /** Mostra outra vez a apresentação. */
@@ -222,9 +222,9 @@ export class ContaPage {
   protected async copy(text: string): Promise<void> {
     try {
       await navigator.clipboard.writeText(text);
-      await (await this.toast.create({ message: 'Detalhes copiados.', duration: 2000 })).present();
+      this.toast.success('Detalhes copiados.');
     } catch {
-      await (await this.toast.create({ message: 'Não deu para copiar. Seleciona o texto à mão.', duration: 3000 })).present();
+      this.toast.warn('Não deu para copiar. Seleciona o texto à mão.');
     }
   }
 

@@ -1,6 +1,6 @@
 import { Component, afterNextRender, effect, inject, untracked } from '@angular/core';
 import { SplashScreen } from '@capacitor/splash-screen';
-import { AlertController, IonApp, IonRouterOutlet, ToastController } from '@ionic/angular';
+import { AlertController, IonApp, IonRouterOutlet } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
   addOutline,
@@ -69,11 +69,13 @@ import { DataService } from './core/data.service';
 import { FamilyService } from './core/family.service';
 import { ListsService, readLocalLists } from './core/lists.service';
 import { SettingsService } from './core/settings.service';
+import { ToastService } from './core/toast.service';
+import { ToastHostComponent } from './ui/toast-host.component';
 
 @Component({
   selector: 'app-root',
-  imports: [IonApp, IonRouterOutlet],
-  template: `<ion-app><ion-router-outlet /></ion-app>`,
+  imports: [IonApp, IonRouterOutlet, ToastHostComponent],
+  template: `<ion-app><ion-router-outlet /></ion-app><app-toast-host />`,
 })
 export class App {
   constructor() {
@@ -93,10 +95,10 @@ export class App {
     const lists = inject(ListsService);
     const family = inject(FamilyService);
     const auth = inject(AuthService);
-    const toast = inject(ToastController);
+    const toast = inject(ToastService);
     const alert = inject(AlertController);
-    const say = (message: string, color?: string, duration = 3000) =>
-      void toast.create({ message, duration, color, position: 'top' }).then((t) => t.present());
+    const say = (message: string, color?: 'danger' | 'warning', duration?: number) =>
+      color === 'danger' ? toast.error(message, duration) : color === 'warning' ? toast.warn(message, duration) : toast.info(message, duration);
 
     // ---- arranque: o ecrã de loading (index.html) sai quando há sessão resolvida + índice das ofertas ----
     // o splash nativo sai logo que a app está pintada (o loading web, com a mesma cor, fica por baixo)
