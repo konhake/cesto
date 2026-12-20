@@ -1,6 +1,11 @@
 /* Cesto — estilos globais. Sem backdrop-filter, blur ou will-change (Android WebView). */
 
 :root {
+  /* Ofertas: altura única dos cartões de produto (em rem: acompanha o tamanho de letra do sistema)
+     e espaço entre secções. Ver docs/design-tokens.md. */
+  --offer-card-h: 22.5rem;
+  --offer-thumb: 56px;
+  --section-gap: 18px;
   --ion-font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --ion-color-primary: #2f6f57;
   --ion-color-primary-rgb: 47, 111, 87;
@@ -380,6 +385,18 @@ ion-searchbar.wide {
 }
 .sk-line { height: 14px; margin: 10px 16px; }
 .sk-card { height: 72px; margin: 10px 12px; border-radius: 14px; }
+/* Cartão de oferta "fantasma": mesma altura e zonas do real, para o ecrã não parecer vazio */
+.sk-offer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: var(--offer-card-h);
+  box-sizing: border-box;
+  padding: 14px;
+}
+.sk-offer .skeleton { flex: none; }
+.sk-offer .sk-thumb { width: var(--offer-thumb); height: var(--offer-thumb); border-radius: 12px; }
+.sk-offer .sk-btn { height: 48px; margin-top: auto; border-radius: 12px; }
 
 /* Carregamento curto dentro da app: 3 pontinhos (só opacity/transform) */
 .dots {

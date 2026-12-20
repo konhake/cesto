@@ -42,7 +42,7 @@ const PAGE = 40;
   `,
   styles: `
     .pad { padding: 12px 16px 0; margin: 0; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; padding: 12px 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); align-items: stretch; gap: 12px; padding: 12px 16px; }
     .more { text-align: center; padding: 12px; }
   `,
 })

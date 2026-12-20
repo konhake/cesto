@@ -32,6 +32,12 @@ const PER_SECTION = 8;
           <ion-chip [outline]="offers.picked() !== null" (click)="offers.picked.set(null)">Todas as lojas</ion-chip>
           @for (id of compare.storeIds(); track id) {
             <ion-chip [outline]="offers.picked() === null || !offers.isPicked(id)" (click)="offers.toggleStore(id)">{{ data.storeName(id) }}</ion-chip>
+          } @empty {
+            @if (data.state() === 'loading' || data.state() === 'idle') {
+              @for (n of [1, 2, 3]; track n) {
+                <span class="skeleton sk-chip" aria-hidden="true"></span>
+              }
+            }
           }
         </div>
         @for (s of offers.stale(); track s.id) {
@@ -65,18 +71,22 @@ const PER_SECTION = 8;
           </div>
         } @else if (data.state() !== 'ready') {
           <div aria-busy="true" aria-label="A carregar as ofertas">
-            <span class="skeleton sk-line" style="width: 55%"></span>
-            <div class="row">
-              @for (n of [1, 2, 3]; track n) {
-                <span class="skeleton sk-tile"></span>
-              }
-            </div>
-            <span class="skeleton sk-line" style="width: 40%"></span>
-            <div class="row">
-              @for (n of [1, 2, 3]; track n) {
-                <span class="skeleton sk-tile"></span>
-              }
-            </div>
+            @for (w of [55, 40]; track w) {
+              <section>
+                <span class="skeleton sk-line sk-head" [style.width.%]="w"></span>
+                <div class="row">
+                  @for (n of [1, 2, 3]; track n) {
+                    <div class="glass-card sk-offer" aria-hidden="true">
+                      <div class="sk-top"><span class="skeleton sk-thumb"></span><span class="sk-ttl"><span class="skeleton sk-l"></span><span class="skeleton sk-l short"></span></span></div>
+                      <span class="skeleton sk-l" style="width: 70%"></span>
+                      <span class="skeleton sk-l" style="width: 100%"></span>
+                      <span class="skeleton sk-l" style="width: 100%"></span>
+                      <span class="skeleton sk-btn"></span>
+                    </div>
+                  }
+                </div>
+              </section>
+            }
           </div>
         } @else {
           @if (offers.top().length) {
@@ -119,15 +129,22 @@ const PER_SECTION = 8;
     .chips { padding: 8px 10px 0; overflow-x: auto; white-space: nowrap; }
     .chips ion-chip { min-height: 36px; }
     .stale { margin: 4px 16px 0; font-size: 0.85rem; color: var(--cesto-muted); }
-    section { margin-top: 18px; }
-    .sec-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-right: 16px; }
-    .sec { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0 16px; font-size: 1.2rem; font-weight: 700; }
+    /* um só espaço entre secções (token --section-gap); o carrossel não deixa vazio por baixo */
+    section { margin-top: var(--section-gap); }
+    .sec-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-right: 16px; min-height: 44px; }
+    .sec { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0 16px; font-size: 1.2rem; font-weight: 700; min-height: 44px; }
     .sec ion-icon { color: var(--cesto-muted); }
     .all { color: var(--ion-color-primary); font-size: 0.9rem; min-height: 44px; display: inline-flex; align-items: center; white-space: nowrap; }
-    .row { display: grid; align-items: start; grid-auto-flow: column; grid-auto-columns: min(300px, 84%); gap: 12px; overflow-x: auto; padding: 10px 16px 6px; scroll-snap-type: x mandatory; scroll-padding: 16px; }
-    .row > * { scroll-snap-align: start; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; padding: 12px 16px; }
-    .sk-tile { height: 260px; border-radius: 18px; }
+    /* largura igual em todos (o próximo espreita à direita); altura vem do cartão (--offer-card-h) */
+    .row { display: grid; align-items: stretch; grid-auto-flow: column; grid-auto-columns: min(300px, 84%); gap: 12px; overflow-x: auto; padding: 10px 16px 6px; scroll-snap-type: x mandatory; scroll-padding: 16px; }
+    .row > * { scroll-snap-align: start; min-width: 0; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); align-items: stretch; gap: 12px; padding: 12px 16px; }
+    .sk-head { height: 18px; margin: 13px 16px; }
+    .sk-chip { display: inline-block; vertical-align: middle; width: 64px; height: 32px; margin: 4px; border-radius: 16px; }
+    .sk-top { display: flex; gap: 12px; }
+    .sk-ttl { flex: 1; display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
+    .sk-l { height: 12px; }
+    .sk-l.short { width: 50%; }
   `,
 })
 export class OfertasPage {

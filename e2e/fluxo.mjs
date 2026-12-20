@@ -99,7 +99,8 @@ for (const c of combos) {
   const chipName = (await chip.innerText()).trim();
   await chip.click();
   await page.waitForTimeout(400);
-  const filtered = await page.locator('app-ofertas .answer').allInnerTexts();
+  // a loja aparece em "Mais barato no …" ou, nas ofertas de uma só loja, em "Só no …"
+  const filtered = await page.locator('app-ofertas app-group-card').evaluateAll((cs) => cs.map((c) => c.querySelector('.best, .only')?.textContent ?? ''));
   const wrong = filtered.filter((t) => !t.includes(chipName));
   check(filtered.length > 0 && wrong.length === 0, `${tag} filtro por loja (${chipName}${wrong.length ? ': ' + wrong.slice(0, 2).join(' / ') : ''})`);
   await page.locator('app-ofertas .chips ion-chip').first().click();

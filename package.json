@@ -16,6 +16,7 @@
     "android:apk": "node scripts/android-apk.mjs",
     "test:rules": "node scripts/emulators.mjs \"npx vitest run --config vitest.rules.config.mts\" firestore",
     "e2e:glass": "ng build --configuration production --define \"CESTO_SEM_CONTAS=true\" --output-path dist-e2e-local && node e2e/glass.mjs && node e2e/arranque.mjs",
+    "e2e:cartoes": "ng build --configuration production --define \"CESTO_SEM_CONTAS=true\" --output-path dist-e2e-local && node e2e/cartoes.mjs",
     "e2e:contas": "ng build --configuration production --define \"CESTO_EMULATORS=true\" --output-path dist-e2e && node scripts/emulators.mjs \"node e2e/familia.mjs\""
   },
   "private": true,
