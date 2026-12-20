@@ -99,7 +99,11 @@ import { ItemEditorComponent } from '../ui/item-editor.component';
               <div class="sum-top">
                 <div class="sum-main">
                   @if (basket().covered > 0) {
-                    <div class="total" aria-label="Total">{{ eur(summary().total) }}</div>
+                    <div class="total" aria-label="Total">
+                      @for (v of [summary().total]; track v) {
+                        <span class="swap">{{ eur(v) }}</span>
+                      }
+                    </div>
                     <div class="meta">
                       em {{ summary().storeCount }} {{ summary().storeCount === 1 ? 'loja' : 'lojas' }}
                       @if (summary().savingsVsWorst; as s) {
@@ -203,7 +207,7 @@ import { ItemEditorComponent } from '../ui/item-editor.component';
                   <ion-icon name="chevron-down-outline" class="chev" aria-hidden="true" />
                 </button>
                 @if (!closed) {
-                  <ion-list lines="none">
+                  <ion-list lines="none" class="fade-in">
                     @for (l of sp.lines; track l.item.id) {
                       <ion-item-sliding class="fade-in" [class.leaving]="leaving().has(l.item.id)">
                         <ion-item class="row">
@@ -320,7 +324,7 @@ import { ItemEditorComponent } from '../ui/item-editor.component';
     .good { color: var(--cesto-good); font-weight: 650; }
     .alt { margin: 2px 0 0; min-height: 44px; flex: none; --border-radius: 14px; }
     .prog { height: 6px; border-radius: 3px; background: var(--glass-sep); overflow: hidden; margin-top: 14px; }
-    .prog span { display: block; height: 100%; background: var(--ion-color-primary); border-radius: 3px; transform-origin: left center; transition: transform 240ms ease-out; }
+    .prog span { display: block; height: 100%; background: var(--ion-color-primary); border-radius: 3px; transform-origin: left center; transition: transform var(--dur-slow) var(--ease-spring); }
     .small-line { margin-top: 6px; }
     .warn-line { display: flex; gap: 6px; align-items: flex-start; margin: 10px 0 0; font-size: 0.88rem; color: var(--cesto-warn-text); }
     .warn-line ion-icon { flex: none; margin-top: 2px; }
@@ -330,8 +334,8 @@ import { ItemEditorComponent } from '../ui/item-editor.component';
     .add ion-input { font-size: 1.05rem; --padding-start: 8px; min-height: 52px; --highlight-height: 0; --border-width: 0; }
     .add:focus-within { outline: 2px solid var(--ion-color-primary); outline-offset: -1px; }
     .plus { all: unset; box-sizing: border-box; flex: none; width: 48px; height: 48px; border-radius: 16px; display: grid; place-items: center; cursor: pointer;
-      background: var(--ion-color-primary); color: var(--ion-color-primary-contrast); font-size: 1.4rem; transition: transform 120ms ease-out, opacity 120ms; }
-    .plus:active { transform: scale(0.94); }
+      background: var(--ion-color-primary); color: var(--ion-color-primary-contrast); font-size: 1.4rem; transition: transform var(--dur-fast) var(--ease-spring), opacity var(--dur-fast) var(--ease-out); }
+    .plus:active { transform: scale(var(--press-scale)); transition-duration: 90ms; }
     .plus:disabled { opacity: 0.35; cursor: default; }
     .plus:focus-visible { outline: 2px solid var(--ion-color-primary); outline-offset: 2px; }
 
@@ -355,7 +359,7 @@ import { ItemEditorComponent } from '../ui/item-editor.component';
     .count { font-size: 0.82rem; color: var(--cesto-muted); }
     .sub { margin-left: auto; font-size: 1rem; }
     .clear { margin-left: auto; min-height: 44px; }
-    .chev { font-size: 1.1rem; color: var(--cesto-muted); transition: transform 180ms ease-out; flex: none; }
+    .chev { font-size: 1.1rem; color: var(--cesto-muted); transition: transform var(--dur-base) var(--ease-spring); flex: none; }
     .closed .chev { transform: rotate(-90deg); }
     .store ion-list { padding: 0 0 6px; }
 
@@ -379,8 +383,10 @@ import { ItemEditorComponent } from '../ui/item-editor.component';
     .stepper button:focus-visible { outline: 2px solid var(--ion-color-primary); }
 
     /* marcar comprado: encolhe e desaparece (só transform/opacity) */
-    ion-item-sliding { transition: transform 180ms ease-out, opacity 180ms ease-out; }
+    /* marcar comprado: o visto "estala" e a linha sai com fade */
+    ion-item-sliding { transition: transform var(--dur-base) var(--ease-out), opacity var(--dur-fast) var(--ease-out) 80ms; }
     ion-item-sliding.leaving { transform: scale(0.97); opacity: 0; }
+    ion-item-sliding.leaving ion-checkbox { animation: cesto-pop var(--dur-base) var(--ease-spring); }
     .bought ion-item { opacity: 0.55; }
     .bought .iname { font-weight: 500; }
 
@@ -533,7 +539,7 @@ export class CestoPage {
       const next = new Set(this.leaving());
       next.delete(i.id);
       this.leaving.set(next);
-    }, 180);
+    }, 240); // = --dur-base
   }
 
   /** "1 un", "1,5 kg", "2 L" — sempre visível (o amountLabel omite "1 un"). */

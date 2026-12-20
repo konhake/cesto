@@ -8,7 +8,7 @@ import { ddmm, discountPct, eur, promoLabel, qty, unitPriceLabel } from '../core
   template: `
     @let o = offer();
     @if (o.imageUrl && !imgFailed()) {
-      <img class="thumb" [src]="o.imageUrl" alt="" loading="lazy" (error)="imgFailed.set(true)" />
+      <img class="thumb" [src]="o.imageUrl" alt="" loading="lazy" decoding="async" width="52" height="52" (error)="imgFailed.set(true)" />
     } @else {
       <div class="thumb thumb-none" aria-hidden="true">{{ initial() }}</div>
     }

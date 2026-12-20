@@ -20,6 +20,7 @@
     "e2e:cartoes": "ng build --configuration production --define \"CESTO_SEM_CONTAS=true\" --output-path dist-e2e-local && node e2e/cartoes.mjs",
     "e2e:combustivel": "ng build --configuration production --define \"CESTO_SEM_CONTAS=true\" --output-path dist-e2e-local && node e2e/combustivel.mjs",
     "e2e:toasts": "ng build --configuration production --define \"CESTO_SEM_CONTAS=true\" --output-path dist-e2e-local && node e2e/toasts.mjs",
+    "e2e:movimento": "ng build --configuration production --define \"CESTO_SEM_CONTAS=true\" --output-path dist-e2e-local && node e2e/movimento.mjs",
     "e2e:contas": "ng build --configuration production --define \"CESTO_EMULATORS=true\" --output-path dist-e2e && node scripts/emulators.mjs \"node e2e/familia.mjs\""
   },
   "private": true,

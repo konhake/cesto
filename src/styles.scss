@@ -165,7 +165,6 @@ ion-tab-button ion-icon {
   box-sizing: content-box !important;
   padding: 3px 18px;
   border-radius: 999px;
-  transition: background-color 160ms ease-out;
 }
 ion-tab-button.tab-selected ion-icon {
   background: var(--glass-accent-soft);
@@ -353,24 +352,84 @@ ion-list-header {
   }
 }
 
-/* Animações só com transform/opacity */
-.fade-in {
-  animation: fade-in 160ms ease-out;
+/* ---------- Movimento ----------
+   Só transform e opacity, valores dos tokens (--ease-*, --dur-*). Nada de will-change nem blur. */
+@keyframes cesto-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
 }
-@keyframes fade-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+@keyframes cesto-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+/* check que "estala": 0.8 → 1.1 → 1 */
+@keyframes cesto-pop {
+  0% { transform: scale(0.8); }
+  60% { transform: scale(1.1); }
+  100% { transform: scale(1); }
+}
+/* número que muda (total, preço): pequeno slide vertical + fade */
+@keyframes cesto-swap {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+/* elemento que entra (linha nova, painel aberto) */
+.fade-in { animation: cesto-rise var(--dur-base) var(--ease-spring) backwards; }
+.swap { display: inline-block; animation: cesto-swap var(--dur-base) var(--ease-spring) backwards; }
+.pop { animation: cesto-pop var(--dur-base) var(--ease-spring) backwards; }
+/* listas e cartões: cascata subtil só na 1.ª renderização (a classe sai depois), máx. 8 itens */
+.stagger > * { animation: cesto-rise var(--dur-base) var(--ease-spring) backwards; }
+.stagger > :nth-child(2) { animation-delay: 35ms; }
+.stagger > :nth-child(3) { animation-delay: 70ms; }
+.stagger > :nth-child(4) { animation-delay: 105ms; }
+.stagger > :nth-child(5) { animation-delay: 140ms; }
+.stagger > :nth-child(6) { animation-delay: 175ms; }
+.stagger > :nth-child(7) { animation-delay: 210ms; }
+.stagger > :nth-child(8) { animation-delay: 245ms; }
+.stagger > :nth-child(n + 9) { animation: none; }
+/* separadores da barra inferior: crossfade curto (o conteúdo não desliza) */
+app-ofertas.ion-page,
+app-cesto.ion-page,
+app-combustivel.ion-page,
+app-conta.ion-page {
+  animation: cesto-fade var(--dur-fast) var(--ease-out);
+}
+/* feedback ao toque: encolhe um pouco e volta com mola (sem ripple) */
+ion-button,
+ion-chip,
+.glass-chip,
+ion-segment-button,
+ion-tab-button,
+.press {
+  transition: transform var(--dur-fast) var(--ease-spring);
+}
+ion-button:active,
+ion-chip:active,
+.glass-chip:active,
+ion-segment-button:active,
+ion-tab-button:active,
+.press:active {
+  transform: scale(var(--press-scale));
+  transition-duration: 90ms;
+  transition-timing-function: var(--ease-out);
+}
+/* carrosséis: inércia nativa + snap; scroll suave só quando é o código a pedir */
+.row,
+.chips {
+  -webkit-overflow-scrolling: touch;
 }
 @media (prefers-reduced-motion: reduce) {
-  .fade-in {
-    animation: none;
+  /* sem molas nem deslizes: só fades curtos */
+  .fade-in,
+  .swap,
+  .stagger > *,
+  app-ofertas.ion-page,
+  app-cesto.ion-page,
+  app-combustivel.ion-page,
+  app-conta.ion-page {
+    animation-name: cesto-fade;
   }
+  .pop { animation: none; }
 }
 
 /* barras de pesquisa alinhadas com o conteúdo em ecrãs largos */

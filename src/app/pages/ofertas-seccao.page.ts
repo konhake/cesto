@@ -22,7 +22,7 @@ const PAGE = 40;
       <div class="wrap">
         @if (list().length) {
           <p class="muted small pad">{{ list().length }} produtos{{ compared() ? ', ' + compared() + ' comparados entre lojas' : '' }}.</p>
-          <div class="grid">
+          <div class="grid" [class.stagger]="intro()">
             @for (g of list().slice(0, limit()); track g.key) {
               <app-group-card [group]="g" [inCart]="offers.inCart(g)" (add)="offers.add(g)" (variants)="offers.variants(g)" (openCart)="goCart()" />
             }
@@ -53,6 +53,11 @@ export class OfertasSeccaoPage {
   private readonly router = inject(Router);
   protected readonly page = PAGE;
   protected readonly limit = signal(PAGE);
+  protected readonly intro = signal(true);
+
+  constructor() {
+    setTimeout(() => this.intro.set(false), 900);
+  }
 
   protected readonly section = computed(() => SECTIONS.find((s) => s.id === this.id()) ?? null);
   protected readonly list = computed(() => this.offers.bySection().get(this.id() as SectionId) ?? []);

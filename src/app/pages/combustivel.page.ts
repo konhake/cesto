@@ -136,7 +136,7 @@ const PAGE = 10;
             @let c = sum().cheapest!;
             @let eff = fuel.effective(c);
             <!-- 2. cartão de resposta -->
-            <section class="answer glass-card" aria-labelledby="ans-title">
+            <section class="answer glass-card fade-in" aria-labelledby="ans-title">
               <p class="eyebrow">Mais barato agora · {{ fuel.zoneLabel() }}</p>
               <div class="who">
                 <span class="badge" aria-hidden="true">{{ initials(c.station.brand) }}</span>
@@ -145,7 +145,11 @@ const PAGE = 10;
                   <p class="muted small one">{{ c.station.brand }} · {{ c.station.locality || c.station.municipality }}{{ km(c) }}</p>
                 </div>
               </div>
-              <p class="big">{{ fuelEur(c.price) }}<span>/{{ unit() }}</span></p>
+              <p class="big">
+                @for (v of [c.station.id + c.price]; track v) {
+                  <span class="swap">{{ fuelEur(c.price) }}</span>
+                }<span class="u">/{{ unit() }}</span>
+              </p>
               <p class="muted small">{{ fuelName() }} · atualizado {{ ago(c.updatedAt) }}</p>
               @if (eff) {
                 <p class="eff">≈ {{ fuelEur(eff.price) }}/{{ unit() }} com {{ eff.partnership.cardLabel }} <span class="est">estimativa</span></p>
@@ -195,7 +199,7 @@ const PAGE = 10;
               @if (!fuel.rows().length) {
                 <p class="muted small pad">Nenhum posto desta marca na zona.</p>
               }
-              <ul class="rows">
+              <ul class="rows" [class.stagger]="intro()">
                 @for (r of fuel.rows().slice(0, limit()); track r.station.id; let i = $index) {
                   @let e = fuel.effective(r);
                   @let ps = fuel.partnershipsOf(r);
@@ -341,7 +345,7 @@ const PAGE = 10;
     .who h2 { margin: 0; font-size: 1.1rem; }
     .who p { margin: 2px 0 0; }
     .big { margin: 12px 0 2px; font-size: 2.4rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
-    .big span { font-size: 1.1rem; font-weight: 600; color: var(--cesto-muted); margin-left: 2px; }
+    .big .u { font-size: 1.1rem; font-weight: 600; color: var(--cesto-muted); margin-left: 2px; }
     .answer > .muted { margin: 0; }
     .eff { margin: 8px 0 0; font-weight: 600; }
     .est { display: inline-block; margin-left: 4px; padding: 1px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; background: var(--cesto-warn-bg); color: var(--cesto-warn-text); }
@@ -429,6 +433,8 @@ export class CombustivelPage {
   protected readonly limit = signal(PAGE);
   protected readonly showWorth = signal(false);
   protected readonly flash = signal<string | null>(null);
+  /** Cascata só na 1.ª vez que a lista aparece. */
+  protected readonly intro = signal(true);
 
   protected readonly p = this.fuel.prefs;
   protected readonly sum = this.fuel.summary;
@@ -469,6 +475,9 @@ export class CombustivelPage {
 
   constructor() {
     void this.fuel.load();
+    effect(() => {
+      if (this.fuel.state() === 'ready' && this.intro()) setTimeout(() => this.intro.set(false), 900);
+    });
     // nova zona, combustível ou filtro: volta aos 10 primeiros
     effect(() => {
       this.fuel.zone();

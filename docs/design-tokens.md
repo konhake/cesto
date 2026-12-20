@@ -50,3 +50,30 @@ O teste `e2e/glass.mjs` esconde o texto e mede o fundo real por baixo, píxel a 
 5. **Rodapé:** validade e "Ver outras opções (N)", encostado ao fundo (`margin-top: auto`), com o botão por baixo.
 
 Não há JS a medir alturas. O teste `npm run e2e:cartoes` falha se dois cartões diferirem mais de 1 px.
+
+## Movimento
+
+Tokens em `src/styles.scss` (`:root`). Só `transform` e `opacity`. Nada de `will-change` nem blur.
+
+| Token | Valor | Uso |
+|---|---|---|
+| `--ease-spring` | `cubic-bezier(0.22,1,0.36,1)`; com `linear()` quando o browser suporta | entradas, navegação, pop |
+| `--ease-out` | `cubic-bezier(0.2,0,0,1)` | saídas, cliques |
+| `--dur-fast` | 140 ms | toque, saídas curtas |
+| `--dur-base` | 240 ms | navegação, swap de números |
+| `--dur-slow` | 360 ms | entradas em lista |
+| `--press-scale` | 0.97 | `:active` em botões, chips, segmentos, separadores, `.press` |
+
+- Classes: `.fade-in`, `.swap` (troca de número, usar com `@for (v of [x]; track v)`), `.pop` (0.8 → 1.1 → 1), `.stagger` (35 ms por filho, até 8, só no 1.º render).
+- Navegação: `src/app/core/motion.ts` (entra 24 px + fade; sai fade + scale .98). Separadores: crossfade.
+- Movimento reduzido: só fades; durações 120 ms/160 ms; sem escala ao premir.
+- Toasts (`ToastService`, `app-toast-host`): no topo, abaixo da safe-area. Entram com `translateY(-16px)` + opacity em 220 ms e saem em 160 ms. Um de cada vez.
+
+## Combustível
+
+- `--fuel-row-h: 5.5rem`: altura fixa das linhas de posto, todas iguais.
+
+### Editar `public/data/fuel/partnerships.json` à mão
+1. Copia uma entrada e muda `id`, `supermarket`, `fuelBrand`, `kind` (`per_liter` €/L, `percent` ou `balance` em saldo), `value` e `conditions`.
+2. Põe sempre `sourceUrl` (página oficial, https) e `verifiedAt` com a data de hoje (`AAAA-MM-DD`). Usa `validTo` se a campanha tiver fim.
+3. Corre `npm run test:logic`: o teste valida o ficheiro. Depois faz commit e push.

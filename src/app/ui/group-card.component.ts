@@ -17,7 +17,7 @@ import { ddmm, eur, promoLabel, qty } from '../core/format';
     <article class="card" [class.compared]="g.compared">
       <div class="head">
         @if (b.offer.imageUrl && !imgFailed()) {
-          <img class="thumb" [src]="b.offer.imageUrl" alt="" loading="lazy" (error)="imgFailed.set(true)" />
+          <img class="thumb" [src]="b.offer.imageUrl" alt="" loading="lazy" decoding="async" width="56" height="56" (error)="imgFailed.set(true)" />
         } @else {
           <div class="thumb thumb-none" aria-hidden="true">{{ g.label.charAt(0) }}</div>
         }
@@ -62,7 +62,7 @@ import { ddmm, eur, promoLabel, qty } from '../core/format';
       </div>
 
       @if (inCart()) {
-        <ion-button class="add" expand="block" fill="outline" (click)="openCart.emit()"><ion-icon slot="start" name="checkmark-outline" />No cesto</ion-button>
+        <ion-button class="add" expand="block" fill="outline" (click)="openCart.emit()"><ion-icon class="pop" slot="start" name="checkmark-outline" />No cesto</ion-button>
       } @else {
         <ion-button class="add" expand="block" (click)="add.emit()"><ion-icon slot="start" name="add-outline" />Adicionar ao cesto</ion-button>
       }

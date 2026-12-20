@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { IonButton, IonChip, IonContent, IonHeader, IonIcon, IonSearchbar, IonTitle, IonToolbar } from '@ionic/angular';
 import type { ProductGroup } from '../../../shared/product-grouping';
@@ -49,7 +49,7 @@ const PER_SECTION = 8;
             <p class="note pad">Não encontrei “{{ query().trim() }}”. A mostrar “{{ dym }}”.</p>
           }
           @if (foundGroups().length) {
-            <div class="grid">
+            <div class="grid" [class.stagger]="intro()">
               @for (g of foundGroups().slice(0, 60); track g.key) {
                 <app-group-card [group]="g" [inCart]="offers.inCart(g)" (add)="offers.add(g)" (variants)="offers.variants(g)" (openCart)="goCart()" />
               }
@@ -92,7 +92,7 @@ const PER_SECTION = 8;
           @if (offers.top().length) {
             <section aria-labelledby="sec-top">
               <h2 class="sec" id="sec-top"><ion-icon name="trending-down-outline" aria-hidden="true" />Melhores poupanças desta semana</h2>
-              <div class="row">
+              <div class="row" [class.stagger]="intro()">
                 @for (g of offers.top(); track g.key) {
                   <app-group-card class="tile" [group]="g" [inCart]="offers.inCart(g)" (add)="offers.add(g)" (variants)="offers.variants(g)" (openCart)="goCart()" />
                 }
@@ -110,7 +110,7 @@ const PER_SECTION = 8;
                 }
               </div>
               @if (list.length) {
-                <div class="row">
+                <div class="row" [class.stagger]="intro()">
                   @for (g of list.slice(0, perSection); track g.key) {
                     <app-group-card class="tile" [group]="g" [inCart]="offers.inCart(g)" (add)="offers.add(g)" (variants)="offers.variants(g)" (openCart)="goCart()" />
                   }
@@ -158,11 +158,19 @@ export class OfertasPage {
   protected readonly ddmm = ddmm;
 
   protected readonly query = signal('');
+  /** Cascata só na 1.ª vez que os cartões aparecem; depois a classe sai (nunca re-anima). */
+  protected readonly intro = signal(true);
   protected readonly found = computed(() => {
     const ids = new Set(this.offers.storeIds());
     return searchOffers(this.query(), this.compare.validOffers().filter((o) => ids.has(o.storeId)), 200);
   });
   protected readonly foundGroups = computed<ProductGroup[]>(() => this.offers.groupsFor(this.found().offers));
+
+  constructor() {
+    effect(() => {
+      if (this.data.state() === 'ready' && this.intro()) setTimeout(() => this.intro.set(false), 900);
+    });
+  }
 
   protected goCart(): void {
     void this.router.navigateByUrl('/cesto');

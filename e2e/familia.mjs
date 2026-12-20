@@ -144,6 +144,11 @@ const askShare = await rui.page.locator('ion-alert').count();
 if (askShare) await alertButton(rui.page, 'Ficam só minhas').click();
 await rui.page.waitForURL(/#\/cesto/, { timeout: 15000 });
 await rui.page.getByText('Partilhada com a família').waitFor({ timeout: 15000 });
+// os itens chegam do Firestore pouco depois do cabeçalho: espera por eles
+await rui.page.waitForFunction(() => {
+  const t = document.querySelector('app-cesto')?.textContent ?? '';
+  return t.includes('leite') && t.includes('pizza');
+}, null, { timeout: 15000 }).catch(() => {});
 let ruiList = await text(rui.page, 'app-cesto');
 check(ruiList.includes('leite') && ruiList.includes('pizza'), '[rui] vê a lista da família da Ana');
 await rui.shot('08-lista-familia');
