@@ -1,0 +1,161 @@
+{
+  "updatedAt": "2026-12-20",
+  "note": "Editado à mão. Só parcerias confirmadas em páginas oficiais. Os descontos mudam: rever verifiedAt e sourceUrl. per_liter entra no preço efetivo estimado; balance e percent são só informação.",
+  "partnerships": [
+    {
+      "id": "combina-1-galp",
+      "supermarket": "Continente",
+      "supermarketId": "continente",
+      "fuelBrand": "galp",
+      "kind": "per_liter",
+      "value": 0.2,
+      "unit": "€/L",
+      "benefit": "20 cênt/L na Galp, com 1 serviço COMBINA (Galp ou NOS)",
+      "conditions": [
+        "Cartão Continente associado à app Mundo Galp",
+        "Ter 1 serviço Galp ou NOS no COMBINA",
+        "Desconto creditado no Cartão Continente",
+        "Até 250 L por mês"
+      ],
+      "requiresCard": "combina-1",
+      "cardLabel": "COMBINA 1 (Cartão Continente + Mundo Galp)",
+      "sourceUrl": "https://feed.continente.pt/combina",
+      "verifiedAt": "2026-12-20"
+    },
+    {
+      "id": "combina-2-galp",
+      "supermarket": "Continente",
+      "supermarketId": "continente",
+      "fuelBrand": "galp",
+      "kind": "per_liter",
+      "value": 0.25,
+      "unit": "€/L",
+      "benefit": "25 cênt/L na Galp, com 2 serviços COMBINA",
+      "conditions": [
+        "Cartão Continente associado à app Mundo Galp",
+        "Ter 2 serviços Galp ou NOS no COMBINA",
+        "Desconto creditado no Cartão Continente",
+        "Até 250 L por mês"
+      ],
+      "requiresCard": "combina-2",
+      "cardLabel": "COMBINA 2 (Cartão Continente + Mundo Galp)",
+      "sourceUrl": "https://feed.continente.pt/combina",
+      "verifiedAt": "2026-12-20"
+    },
+    {
+      "id": "combina-3-galp",
+      "supermarket": "Continente",
+      "supermarketId": "continente",
+      "fuelBrand": "galp",
+      "kind": "per_liter",
+      "value": 0.3,
+      "unit": "€/L",
+      "benefit": "30 cênt/L na Galp, com 3 ou mais serviços COMBINA",
+      "conditions": [
+        "Cartão Continente associado à app Mundo Galp",
+        "Ter 3 ou mais serviços Galp ou NOS no COMBINA",
+        "Desconto creditado no Cartão Continente",
+        "Até 250 L por mês"
+      ],
+      "requiresCard": "combina-3",
+      "cardLabel": "COMBINA 3 (Cartão Continente + Mundo Galp)",
+      "sourceUrl": "https://feed.continente.pt/combina",
+      "verifiedAt": "2026-12-20"
+    },
+    {
+      "id": "continente-galp-cupao",
+      "supermarket": "Continente",
+      "supermarketId": "continente",
+      "fuelBrand": "galp",
+      "kind": "balance",
+      "value": 0.1,
+      "unit": "€/L em cupão",
+      "benefit": "Cupão de 10 cênt/L na Galp por cada compra de 30 € ou mais no Continente",
+      "conditions": [
+        "Compra de 30 € ou mais com Cartão Continente",
+        "Apresentar o cupão ao abastecer na Galp",
+        "O valor fica em saldo no Cartão Continente"
+      ],
+      "requiresCard": "cartao-continente",
+      "cardLabel": "Cartão Continente",
+      "sourceUrl": "https://feed.continente.pt/parceria-galp-continente",
+      "verifiedAt": "2026-12-20"
+    },
+    {
+      "id": "poupa-mais-bp",
+      "supermarket": "Pingo Doce",
+      "supermarketId": "pingodoce",
+      "fuelBrand": "bp",
+      "kind": "balance",
+      "value": 0.2,
+      "unit": "€/L com saldo",
+      "benefit": "Compras no Pingo Doce dão saldo para a bp; ao abastecer na bp ganha saldo para o Pingo Doce",
+      "conditions": [
+        "Cartão Poupa Mais",
+        "Usa o saldo combustível ganho nas compras",
+        "Abastecimento mínimo de 16 L",
+        "Até 30 cênt/L equivalentes em 60 L (12 € na bp + 6 € de saldo Pingo Doce), conforme a tabela",
+        "Não acumula com cartão Bónus e Routex"
+      ],
+      "requiresCard": "poupa-mais",
+      "cardLabel": "Cartão Poupa Mais",
+      "sourceUrl": "https://www.pingodoce.pt/parcerias/desconto-poupa-mais-bp/",
+      "verifiedAt": "2026-12-20"
+    },
+    {
+      "id": "lidl-plus-repsol",
+      "supermarket": "Lidl",
+      "supermarketId": "lidl",
+      "fuelBrand": "repsol",
+      "kind": "per_liter",
+      "value": 0.06,
+      "unit": "€/L",
+      "benefit": "6 cênt/L de desconto imediato na Repsol com a app Lidl Plus",
+      "conditions": [
+        "Mostrar a app Lidl Plus no posto Repsol",
+        "Por cada 30 € de combustível, cupão de 3 € para o Lidl (compra mínima de 30 €)"
+      ],
+      "requiresCard": "lidl-plus",
+      "cardLabel": "Lidl Plus",
+      "sourceUrl": "https://www.repsol.pt/particulares/parceiros/grande-distribuicao/lidl/",
+      "verifiedAt": "2026-12-20"
+    },
+    {
+      "id": "lidl-plus-my-repsol",
+      "supermarket": "Lidl",
+      "supermarketId": "lidl",
+      "fuelBrand": "repsol",
+      "kind": "per_liter",
+      "value": 0.1,
+      "unit": "€/L",
+      "benefit": "10 cênt/L na Repsol: 6 cênt imediatos + 4 cênt em saldo My Repsol",
+      "conditions": [
+        "Conta Lidl Plus associada à app My Repsol",
+        "4 dos 10 cênt ficam em saldo My Repsol",
+        "Por cada 30 € de combustível, cupão de 3 € para o Lidl (compra mínima de 30 €)"
+      ],
+      "requiresCard": "lidl-plus-my-repsol",
+      "cardLabel": "Lidl Plus + My Repsol",
+      "sourceUrl": "https://www.lidl.pt/c/parceria-lidl-plus-x-repsol/s10025567",
+      "verifiedAt": "2026-12-20"
+    },
+    {
+      "id": "clube-auchan",
+      "supermarket": "Auchan",
+      "supermarketId": "auchan",
+      "fuelBrand": "auchan",
+      "kind": "balance",
+      "value": 0,
+      "unit": "",
+      "benefit": "Descontos imediatos ou em saldo ao abastecer nas Gasolineiras Auchan",
+      "conditions": [
+        "Cartão Clube Auchan (físico ou na app)",
+        "O valor varia: consulta os termos e as campanhas em vigor"
+      ],
+      "requiresCard": "clube-auchan",
+      "cardLabel": "Clube Auchan",
+      "sourceUrl": "https://www.auchan.pt/pt/clube-auchan",
+      "verifiedAt": "2026-12-20"
+    }
+  ]
+}

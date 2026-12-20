@@ -1,4 +1,4 @@
-name: Recolher folhetos e publicar
+name: Recolher folhetos e combustíveis e publicar
 
 on:
   # No dia em que cada folheto muda. Horas em UTC.
@@ -9,6 +9,10 @@ on:
     - cron: '0 7 * * 2'
     - cron: '0 7 * * 4'
     - cron: '30 5 * * 5'
+    # Combustíveis (DGEG), 3 vezes por dia, minuto fora de hora: manhã, almoço e noite (UTC).
+    - cron: '17 6 * * *'
+    - cron: '47 11 * * *'
+    - cron: '37 18 * * *'
   workflow_dispatch:
     inputs:
       lojas:
@@ -45,13 +49,18 @@ jobs:
           path: scraper/.cache
           key: scraper-cache-${{ github.run_id }}
           restore-keys: scraper-cache-
-      - name: Recolher
+      - name: Recolher folhetos
+        # os horários dos combustíveis só recolhem combustíveis
+        if: github.event.schedule != '17 6 * * *' && github.event.schedule != '47 11 * * *' && github.event.schedule != '37 18 * * *'
         run: |
           if [ -n "${{ github.event.inputs.lojas }}" ]; then
             npm run scrape -- --only "${{ github.event.inputs.lojas }}"
           else
             npm run scrape
           fi
+      - name: Recolher combustíveis
+        # uma falha mantém os dados anteriores (o erro fica em public/data/fuel/index.json)
+        run: npm run scrape:fuel
       - name: Guardar dados no repositório
         run: |
           git config user.name "cesto-bot"
@@ -60,7 +69,7 @@ jobs:
           if git diff --cached --quiet; then
             echo "Sem alterações nos dados."
           else
-            git commit -m "Dados dos folhetos $(date -u +%Y-%m-%d)"
+            git commit -m "Dados $(date -u +'%Y-%m-%d %H:%M') UTC"
             git push
           fi
       - name: Guardar log
