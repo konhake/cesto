@@ -1,19 +1,19 @@
 {
-  "generatedAt": "2026-12-29T19:14:30.447Z",
-  "lastAttemptAt": "2026-12-29T19:14:30.447Z",
+  "generatedAt": "2026-12-29T23:55:11.814Z",
+  "lastAttemptAt": "2026-12-29T23:55:11.814Z",
   "lastError": null,
   "source": {
     "name": "DGEG — Preços dos Combustíveis Online",
     "url": "https://precoscombustiveis.dgeg.gov.pt"
   },
   "file": "stations.json",
-  "stationCount": 3059,
+  "stationCount": 3060,
   "fuelCounts": {
-    "gasoleo_simples": 2834,
-    "gasoleo_aditivado": 2862,
-    "gasolina_95_simples": 3001,
+    "gasoleo_simples": 2835,
+    "gasoleo_aditivado": 2863,
+    "gasolina_95_simples": 3002,
     "gasolina_95_aditivada": 1440,
-    "gasolina_98_simples": 495,
+    "gasolina_98_simples": 496,
     "gasolina_98_aditivada": 1137,
     "gpl": 427,
     "gnc": 5
@@ -24,7 +24,7 @@
     "bp": 456,
     "prio": 240,
     "cepsa": 235,
-    "intermarche": 195,
+    "intermarche": 196,
     "sem-marca": 190,
     "alves-bandeira": 157,
     "freitas": 57,
