@@ -69,6 +69,22 @@ Tokens em `src/styles.scss` (`:root`). Só `transform` e `opacity`. Nada de `wil
 - Movimento reduzido: só fades; durações 120 ms/160 ms; sem escala ao premir.
 - Toasts (`ToastService`, `app-toast-host`): no topo, abaixo da safe-area. Entram com `translateY(-16px)` + opacity em 220 ms e saem em 160 ms. Um de cada vez.
 
+## Dropdowns (`ion-select.cesto-select`)
+
+Todos os selects usam a classe `cesto-select` (em `src/styles.scss`) com `toggleIcon="chevron-down-outline"` e `justify="space-between"`.
+- Tokens: `--select-radius: 12px`, `--select-border` (= `--cesto-line`), `--select-bg` (= `--glass-chip-bg`), `--select-icon: 16px`, `--select-pad-end: 14px`, `--select-caption: 0.72rem`.
+- O chevron fica centrado na linha do valor (±1 px), a 14 px da borda, e roda 180° ao abrir (só `transform`; sem transição com movimento reduzido).
+- Com legenda: `data-caption="Distrito"` + `aria-label`. Não usar `labelPlacement="stacked"`, porque centra o ícone na caixa toda.
+- Estados: foco ou aberto com borda primária e anel `--glass-accent-soft`; desativado a 50 %; inválido com borda `danger`.
+- Teste: `npm run e2e:dropdowns`.
+
+## Loading e esperas
+
+- Arranque (`src/index.html`): cesto que enche. A app chama `window.cestoProgresso(0..1)` e, no fim, `window.cestoPronto()`. Cai um item por cada passo (180 ms entre eles; 110 ms no fim). Fica visível pelo menos 900 ms e sai aos 8 s no máximo.
+- Splash nativo: o cesto vazio, à mesma escala. `res/drawable/cesto_splash_icon.xml` para Android 12+; os `splash.png` gera-os `node scripts/splash.mjs`. As cores estão em `values*/cesto_splash.xml`.
+- Esperas curtas em botões: `<app-mini-cesto slot="start" />` (usa `currentColor`).
+- Listas a carregar: skeletons (`.skeleton`, `.sk-*`).
+
 ## Combustível
 
 - `--fuel-row-h: 5.5rem`: altura fixa das linhas de posto, todas iguais.
