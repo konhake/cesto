@@ -97,6 +97,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read # o deploy-pages lê a lista de artefactos deste run
       pages: write
       id-token: write
     environment:
