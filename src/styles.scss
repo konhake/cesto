@@ -518,3 +518,106 @@ ion-segment-button { text-transform: none; letter-spacing: normal; }
   padding: 4px 0;
   overflow: hidden;
 }
+
+/* ---------- Dropdowns: um só estilo para todos (classe .cesto-select) ----------
+   Um chevron fino (chevron-down-outline, o ícone da app), 16 px, centrado na linha do VALOR,
+   a 14 px da borda; roda 180° ao abrir (só transform). Altura mínima 44 px, raio e borda iguais.
+   Com legenda ("Distrito"): data-caption="…" desenha a legenda por cima e empurra o valor para baixo,
+   e o ícone fica centrado com o valor (não com a caixa toda). Usar também aria-label. */
+:root {
+  --select-radius: 12px;
+  --select-border: var(--cesto-line);
+  --select-bg: var(--glass-chip-bg);
+  --select-icon: 16px;
+  --select-pad-end: 14px;
+  --select-caption: 0.72rem;
+}
+ion-select.cesto-select {
+  --padding-start: 12px;
+  --padding-end: var(--select-pad-end);
+  --padding-top: 0;
+  --padding-bottom: 0;
+  --placeholder-opacity: 0.7;
+  position: relative;
+  min-height: 44px;
+  border: 1px solid var(--select-border);
+  border-radius: var(--select-radius);
+  background: var(--select-bg);
+  color: var(--ion-text-color);
+  font-weight: 600;
+  max-width: 100%;
+}
+ion-select.cesto-select::part(icon) {
+  width: var(--select-icon);
+  height: var(--select-icon);
+  font-size: var(--select-icon);
+  margin-inline-start: 8px;
+  color: var(--cesto-muted);
+  opacity: 1;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+/* rótulo à esquerda (label="Loja"): mais leve que o valor */
+ion-select.cesto-select::part(label) {
+  font-weight: 500;
+  color: var(--cesto-muted);
+}
+/* o valor ocupa a largura toda: o chevron fica sempre encostado à direita, mesmo com texto curto */
+ion-select.cesto-select::part(container) {
+  flex-grow: 1;
+  min-width: 0;
+}
+ion-select.cesto-select::part(text) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+ion-select.cesto-select::part(text),
+ion-select.cesto-select::part(placeholder) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* legenda por cima do valor (não usa o rótulo "stacked" do Ionic, que centra o ícone na caixa toda) */
+ion-select.cesto-select[data-caption] {
+  --padding-top: calc(var(--select-caption) * 1.35 + 6px);
+  --padding-bottom: 6px;
+  min-height: 56px;
+}
+ion-select.cesto-select[data-caption]::before {
+  content: attr(data-caption);
+  position: absolute;
+  top: 6px;
+  inset-inline-start: 12px;
+  inset-inline-end: calc(var(--select-pad-end) + var(--select-icon) + 8px);
+  font-size: var(--select-caption);
+  line-height: 1.35;
+  font-weight: 600;
+  color: var(--cesto-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+ion-select.cesto-select.has-focus,
+ion-select.cesto-select.select-expanded {
+  border-color: var(--ion-color-primary);
+  box-shadow: 0 0 0 3px var(--glass-accent-soft);
+}
+ion-select.cesto-select.has-focus::part(icon),
+ion-select.cesto-select.select-expanded::part(icon) {
+  color: var(--ion-color-primary);
+}
+ion-select.cesto-select.select-disabled {
+  opacity: 0.5;
+}
+ion-select.cesto-select.ion-touched.ion-invalid {
+  border-color: var(--ion-color-danger);
+}
+/* dentro de uma linha de lista (item-editor): sem margem vertical extra */
+ion-item ion-select.cesto-select {
+  margin: 6px 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  ion-select.cesto-select::part(icon) {
+    transition: none;
+  }
+}

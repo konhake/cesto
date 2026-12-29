@@ -64,7 +64,7 @@ import { ToastService } from '../core/toast.service';
             <ion-button fill="clear" slot="start" (click)="step(-1)" aria-label="Menos"><ion-icon slot="icon-only" name="remove-outline" /></ion-button>
             <ion-input #amountInput label="Quantidade" labelPlacement="stacked" type="text" inputmode="decimal" enterkeyhint="done"
               [ngModel]="amountText()" (ngModelChange)="amountText.set($event ?? ''); amountError.set(null)" (keyup.enter)="save()" />
-            <ion-select slot="end" aria-label="Unidade" interface="popover" [ngModel]="unit()" (ngModelChange)="setUnit($event)">
+            <ion-select class="cesto-select" slot="end" aria-label="Unidade" toggleIcon="chevron-down-outline" justify="space-between" interface="popover" [ngModel]="unit()" (ngModelChange)="setUnit($event)">
               @for (u of units; track u) {
                 <ion-select-option [value]="u">{{ u === 'l' ? 'L' : u }}</ion-select-option>
               }
@@ -75,7 +75,7 @@ import { ToastService } from '../core/toast.service';
             <p class="field-error" role="alert">{{ e }}</p>
           }
           <ion-item>
-            <ion-select label="Loja" interface="popover" [ngModel]="d.filters?.store ?? ''" (ngModelChange)="setFilter({ store: $event || null })">
+            <ion-select class="cesto-select" label="Loja" toggleIcon="chevron-down-outline" justify="space-between" interface="popover" [ngModel]="d.filters?.store ?? ''" (ngModelChange)="setFilter({ store: $event || null })">
               <ion-select-option value="">A mais barata</ion-select-option>
               @for (c of preview(); track c.offer.storeId) {
                 <ion-select-option [value]="c.offer.storeId">{{ data.storeName(c.offer.storeId) }} · {{ eur(c.cost.total) }}</ion-select-option>
@@ -115,7 +115,7 @@ import { ToastService } from '../core/toast.service';
           <ion-list>
             <ion-item>
               <ion-label>Comparar</ion-label>
-              <ion-select slot="end" interface="popover" [ngModel]="d.compareBy" (ngModelChange)="set({ compareBy: $event })" aria-label="Comparar">
+              <ion-select class="cesto-select" slot="end" toggleIcon="chevron-down-outline" justify="space-between" interface="popover" [ngModel]="d.compareBy" (ngModelChange)="set({ compareBy: $event })" aria-label="Comparar">
                 <ion-select-option value="unit">Por kg / l / un</ion-select-option>
                 <ion-select-option value="package">Por embalagem</ion-select-option>
               </ion-select>
@@ -124,7 +124,7 @@ import { ToastService } from '../core/toast.service';
               <ion-toggle [ngModel]="!!d.filters?.storeBrandOnly" (ngModelChange)="setFilter({ storeBrandOnly: $event })">Só marca da loja</ion-toggle>
             </ion-item>
             <ion-item>
-              <ion-select label="Categoria" interface="popover" [ngModel]="d.filters?.category ?? ''" (ngModelChange)="setFilter({ category: $event || null })">
+              <ion-select class="cesto-select" label="Categoria" toggleIcon="chevron-down-outline" justify="space-between" interface="popover" [ngModel]="d.filters?.category ?? ''" (ngModelChange)="setFilter({ category: $event || null })">
                 <ion-select-option value="">Qualquer</ion-select-option>
                 @for (c of categories; track c.id) {
                   <ion-select-option [value]="c.id">{{ c.label }}</ion-select-option>

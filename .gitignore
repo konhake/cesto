@@ -41,3 +41,5 @@ local.properties
 # APKs gerados localmente
 *.apk
 *.aab
+
+e2e/.tmp/

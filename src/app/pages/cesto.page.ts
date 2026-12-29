@@ -53,7 +53,7 @@ import { ItemEditorComponent } from '../ui/item-editor.component';
       <ion-toolbar>
         <ion-title>
           @if (lists.visibleLists().length > 1) {
-            <ion-select class="list-select" interface="popover" aria-label="Escolher lista" [value]="lists.keyOf(lists.active())" (ionChange)="lists.setActive($any($event.detail.value))">
+            <ion-select class="list-select cesto-select" toggleIcon="chevron-down-outline" justify="space-between" interface="popover" aria-label="Escolher lista" [value]="lists.keyOf(lists.active())" (ionChange)="lists.setActive($any($event.detail.value))">
               @for (l of lists.visibleLists(); track lists.keyOf(l)) {
                 <ion-select-option [value]="lists.keyOf(l)">{{ l.name }}</ion-select-option>
               }
@@ -310,7 +310,7 @@ import { ItemEditorComponent } from '../ui/item-editor.component';
     </ion-content>
   `,
   styles: `
-    .list-select { max-width: 60vw; font-weight: 600; --padding-start: 0; }
+    .list-select { max-width: 60vw; }
     .avatars { display: inline-flex; margin-right: 4px; }
     .av { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 0.72rem; font-weight: 700;
       background: var(--glass-accent-soft); color: var(--ion-color-primary); border: 2px solid var(--ion-background-color); margin-left: -8px; }

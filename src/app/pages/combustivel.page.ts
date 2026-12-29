@@ -80,14 +80,14 @@ const PAGE = 10;
             <button class="near glass-chip" [class.on]="fuel.here()" (click)="near()" [attr.aria-pressed]="!!fuel.here()">
               <ion-icon name="locate-outline" aria-hidden="true" />{{ fuel.here() ? 'Perto de mim ✓' : 'Perto de mim' }}
             </button>
-            <ion-select class="sel" label="Distrito" labelPlacement="stacked" interface="popover" [value]="p().district ?? ''" (ionChange)="pickDistrict($event.detail.value)">
+            <ion-select class="sel cesto-select" data-caption="Distrito" aria-label="Distrito" toggleIcon="chevron-down-outline" justify="space-between" interface="popover" [value]="p().district ?? ''" (ionChange)="pickDistrict($event.detail.value)">
               <ion-select-option value="">Todo o país</ion-select-option>
               @for (d of districts(); track d.name) {
                 <ion-select-option [value]="d.name">{{ d.name }}</ion-select-option>
               }
             </ion-select>
             @if (p().district && !fuel.here()) {
-              <ion-select class="sel" label="Concelho" labelPlacement="stacked" interface="popover" [value]="p().municipality ?? ''" (ionChange)="fuel.setZone(p().district, $event.detail.value || null)">
+              <ion-select class="sel cesto-select" data-caption="Concelho" aria-label="Concelho" toggleIcon="chevron-down-outline" justify="space-between" interface="popover" [value]="p().municipality ?? ''" (ionChange)="fuel.setZone(p().district, $event.detail.value || null)">
                 <ion-select-option value="">Todo o distrito</ion-select-option>
                 @for (m of municipalities(); track m) {
                   <ion-select-option [value]="m">{{ m }}</ion-select-option>
@@ -161,11 +161,11 @@ const PAGE = 10;
                 @if (sum().savingPerUnit > 0 && unit() === 'L') {
                   <p class="tank">
                     Num depósito de
-                    <select class="litres" aria-label="Litros do depósito" [value]="p().litres" (change)="fuel.update({ litres: +$any($event.target).value })">
+                    <ion-select class="litres cesto-select" aria-label="Litros do depósito" toggleIcon="chevron-down-outline" justify="space-between" interface="popover" [value]="p().litres" (ionChange)="fuel.update({ litres: +$any($event.detail.value) })">
                       @for (l of litreOptions; track l) {
-                        <option [value]="l" [selected]="l === p().litres">{{ l }} L</option>
+                        <ion-select-option [value]="l">{{ l }} L</ion-select-option>
                       }
-                    </select>
+                    </ion-select>
                     poupas <b class="good">~{{ eur2(tank()) }}</b>
                   </p>
                 }
@@ -331,7 +331,7 @@ const PAGE = 10;
     .additive ion-toggle { min-height: 44px; }
     .zone { display: grid; grid-template-columns: auto 1fr 1fr; gap: 8px; align-items: end; padding: 12px 16px 0; }
     .zone .near { height: 56px; border-radius: 14px; }
-    .sel { min-height: 56px; --padding-start: 12px; border-radius: 14px; background: var(--glass-chip-bg); border: 1px solid var(--glass-border); }
+    .sel { min-width: 0; }
     @media (max-width: 480px) {
       .zone { grid-template-columns: 1fr 1fr; }
       .zone .near { grid-column: 1 / -1; justify-content: center; height: 48px; }
@@ -355,7 +355,7 @@ const PAGE = 10;
     .lines p { margin: 4px 0; }
     .good { color: var(--cesto-good); }
     .tank { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-    .litres { min-height: 36px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--glass-border); background: var(--glass-chip-bg); color: var(--ion-text-color); font: inherit; font-weight: 600; }
+    .litres { width: auto; min-width: 92px; }
     .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
     .btn { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; justify-content: center; align-items: center; gap: 6px; min-height: 48px; border-radius: 12px; font-weight: 600; border: 1px solid var(--ion-color-primary); color: var(--ion-color-primary); transition: transform var(--dur-fast, 140ms) var(--ease-spring, ease-out); }
     .btn.primary { background: var(--ion-color-primary); color: var(--ion-color-primary-contrast); }
