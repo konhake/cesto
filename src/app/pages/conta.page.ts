@@ -1,6 +1,8 @@
+import { UpdateBannerComponent } from '../ui/update-banner.component';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { SwUpdate } from '@angular/service-worker';
 import {
   IonButton,
   IonContent,
@@ -26,10 +28,11 @@ import { ddmm, ddmmHora } from '../core/format';
 import { SettingsService, type Theme } from '../core/settings.service';
 import { ContaResumoComponent } from '../ui/conta-resumo.component';
 import { ToastService } from '../core/toast.service';
+import { UpdateService } from '../core/update.service';
 
 @Component({
   selector: 'app-conta',
-  imports: [
+  imports: [UpdateBannerComponent, 
     FormsModule, ContaResumoComponent, IonHeader, IonToolbar, IonTitle, IonContent, IonList, IonListHeader, IonItem, IonLabel, IonToggle,
     IonInput, IonSegment, IonSegmentButton, IonButton, IonIcon, IonSpinner,
   ],
@@ -40,6 +43,7 @@ import { ToastService } from '../core/toast.service';
       </ion-toolbar>
     </ion-header>
     <ion-content>
+      <app-update-banner />
       <div class="wrap">
         <app-conta-resumo />
 
@@ -175,6 +179,43 @@ import { ToastService } from '../core/toast.service';
           }
         </p>
 
+        <ion-list-header>Sobre</ion-list-header>
+        <div class="glass-card about">
+          @if (up.installed(); as i) {
+            <p><strong>Cesto {{ i.version }}</strong> <span class="muted small">(build {{ i.build }})</span></p>
+            @if (i.builtAt) {
+              <p class="muted small">Compilada em {{ ddmmAno(i.builtAt) }}.</p>
+            }
+          } @else {
+            <p><strong>Cesto na web</strong>@if (webBuilt(); as b) { <span class="muted small"> · versão de {{ ddmmAno(b) }}</span> }</p>
+          }
+          @if (up.available(); as r) {
+            <p class="new">Nova versão disponível: <strong>{{ r.version }}</strong>@if (r.summary) { — {{ r.summary }} }</p>
+            <div class="row">
+              <ion-button size="small" (click)="up.update()">Atualizar</ion-button>
+              <ion-button size="small" fill="clear" (click)="up.openPage()">Ver o que há de novo</ion-button>
+            </div>
+          } @else if (up.swReady()) {
+            <p class="new">Há uma versão nova da app.</p>
+            <ion-button size="small" (click)="up.reloadWeb()">Recarregar para atualizar</ion-button>
+          } @else {
+            <p class="small" role="status">
+              @switch (checkState()) {
+                @case ('atual') { Tens a versão mais recente. }
+                @case ('erro') { Não foi possível verificar agora. Tenta mais tarde. }
+                @case ('a verificar') { A verificar… }
+                @default { }
+              }
+              @if (up.lastCheck(); as lc) {
+                <span class="muted"> Última verificação: {{ when(isoOf(lc)) }}.</span>
+              }
+            </p>
+            <ion-button size="small" fill="outline" (click)="checkNow()" [disabled]="up.checking()">
+              <ion-icon slot="start" name="refresh-outline" />Verificar atualizações
+            </ion-button>
+          }
+        </div>
+
         @if (auth.enabled) {
           <ion-list-header>Diagnóstico</ion-list-header>
           @if (auth.lastError(); as le) {
@@ -205,6 +246,11 @@ import { ToastService } from '../core/toast.service';
     .warn-text { color: var(--ion-color-warning-shade); }
     .more { margin: 4px 0 8px; }
     .more summary { min-height: 44px; display: flex; align-items: center; padding: 0 16px; cursor: pointer; color: var(--ion-color-medium-shade); }
+    .about { margin: 0 16px 12px; padding: 12px 14px; }
+    .about p { margin: 0 0 6px; }
+    .about .new { color: var(--cesto-good); }
+    .about .row { display: flex; flex-wrap: wrap; gap: 4px; }
+    .about ion-button { min-height: 44px; margin: 0; }
     .privacy { margin: 0 16px 12px; padding: 12px 14px; font-size: 0.9rem; line-height: 1.45; }
     .privacy p { margin: 0 0 6px; }
     .privacy p:last-child { margin: 0; }
@@ -222,6 +268,44 @@ export class ContaPage {
   protected readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
+  protected readonly up = inject(UpdateService);
+  protected readonly webBuilt = signal<string | null>(null);
+  private readonly webState = signal<'nunca' | 'a verificar' | 'atual' | 'erro'>('nunca');
+  /** Estado mostrado: no APK vem do UpdateService; na web, do service worker. */
+  protected readonly checkState = computed(() => (this.up.apkMode() ? (this.up.checking() ? 'a verificar' : this.up.status()) : this.webState()));
+
+  constructor() {
+    if (!this.up.apkMode()) void this.up.webBuildDate().then((d) => this.webBuilt.set(d));
+  }
+
+  protected ddmmAno(iso: string): string {
+    const d = new Date(iso);
+    const p = (n: number) => String(n).padStart(2, '0');
+    return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`;
+  }
+
+  protected isoOf(ms: number): string {
+    return new Date(ms).toISOString();
+  }
+
+  /** "Verificar atualizações": no APK consulta as Releases já (ignora as 6 h); na web pergunta ao service worker. */
+  protected async checkNow(): Promise<void> {
+    if (this.up.apkMode()) return this.up.check(true);
+    const sw = this.sw;
+    if (!sw?.isEnabled) {
+      this.webState.set('atual');
+      return;
+    }
+    this.webState.set('a verificar');
+    try {
+      // se houver versão nova, o service worker avisa (VERSION_READY) e aparece "Recarregar para atualizar"
+      await sw.checkForUpdate();
+      this.webState.set('atual');
+    } catch {
+      this.webState.set('erro');
+    }
+  }
+  private readonly sw = inject(SwUpdate, { optional: true });
 
   /** Mostra outra vez a apresentação. */
   protected help(): void {

@@ -3,6 +3,8 @@ import { SplashScreen } from '@capacitor/splash-screen';
 import { AlertController, IonApp, IonRouterOutlet } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
+  mailOutline,
+  checkmarkCircleOutline,
   addOutline,
   alertCircleOutline,
   arrowUndoOutline,
@@ -71,11 +73,13 @@ import { ListsService, readLocalLists } from './core/lists.service';
 import { SettingsService } from './core/settings.service';
 import { ToastService } from './core/toast.service';
 import { ToastHostComponent } from './ui/toast-host.component';
+import { UpdateSheetComponent } from './ui/update-sheet.component';
+import { UpdateService } from './core/update.service';
 
 @Component({
   selector: 'app-root',
-  imports: [IonApp, IonRouterOutlet, ToastHostComponent],
-  template: `<ion-app><ion-router-outlet /></ion-app><app-toast-host />`,
+  imports: [IonApp, IonRouterOutlet, ToastHostComponent, UpdateSheetComponent],
+  template: `<ion-app><ion-router-outlet /></ion-app><app-update-sheet /><app-toast-host />`,
 })
 export class App {
   constructor() {
@@ -87,10 +91,13 @@ export class App {
       ellipsisVertical, gitCompareOutline, informationCircleOutline, listOutline, pricetagOutline, refreshOutline, removeOutline,
       searchOutline, shareOutline, storefrontOutline, swapHorizontalOutline, timeOutline, trashOutline, warningOutline,
       copyOutline, helpCircleOutline, keyOutline, logoGoogle, peopleOutline, personAddOutline, personCircleOutline, walletOutline,
+      mailOutline, checkmarkCircleOutline,
     });
     inject(SettingsService); // aplica o tema
     const data = inject(DataService);
     void data.load();
+    // aviso de nova versão (APK: Releases do GitHub, no máximo a cada 6 h; web: service worker)
+    void inject(UpdateService).start();
 
     const lists = inject(ListsService);
     const family = inject(FamilyService);

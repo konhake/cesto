@@ -1,3 +1,4 @@
+import { UpdateBannerComponent } from '../ui/update-banner.component';
 import { Component, computed, inject, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -43,7 +44,7 @@ import { ItemEditorComponent } from '../ui/item-editor.component';
 /** O Cesto: o que escolhi, agrupado por supermercado, com o total e onde comprar. */
 @Component({
   selector: 'app-cesto',
-  imports: [
+  imports: [UpdateBannerComponent, 
     FormsModule, IonHeader, IonToolbar, IonTitle, IonButtons, IonButton, IonIcon, IonContent, IonList, IonItem, IonLabel,
     IonCheckbox, IonItemSliding, IonItemOptions, IonItemOption, IonInput, IonSelect, IonSelectOption, NgTemplateOutlet,
   ],
@@ -75,6 +76,7 @@ import { ItemEditorComponent } from '../ui/item-editor.component';
     </ion-header>
 
     <ion-content>
+      <app-update-banner />
       <div class="wrap">
         @if (!lists.loaded()) {
           <div class="sk" role="status" aria-label="A abrir o teu cesto">

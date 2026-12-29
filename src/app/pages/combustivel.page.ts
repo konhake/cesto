@@ -1,3 +1,4 @@
+import { UpdateBannerComponent } from '../ui/update-banner.component';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import {
   IonButton,
@@ -39,7 +40,7 @@ const PAGE = 10;
  */
 @Component({
   selector: 'app-combustivel',
-  imports: [IonHeader, IonToolbar, IonTitle, IonContent, IonSegment, IonSegmentButton, IonLabel, IonToggle, IonSelect, IonSelectOption, IonButton, IonIcon, IonCheckbox],
+  imports: [UpdateBannerComponent, IonHeader, IonToolbar, IonTitle, IonContent, IonSegment, IonSegmentButton, IonLabel, IonToggle, IonSelect, IonSelectOption, IonButton, IonIcon, IonCheckbox],
   template: `
     <ion-header>
       <ion-toolbar>
@@ -53,6 +54,7 @@ const PAGE = 10;
       </ion-toolbar>
     </ion-header>
     <ion-content>
+      <app-update-banner />
       <div class="wrap">
         @if (fuel.state() === 'error') {
           <div class="empty">

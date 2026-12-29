@@ -1,3 +1,4 @@
+import { UpdateBannerComponent } from '../ui/update-banner.component';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { IonButton, IonChip, IonContent, IonHeader, IonIcon, IonSearchbar, IonTitle, IonToolbar } from '@ionic/angular';
@@ -16,7 +17,7 @@ const PER_SECTION = 8;
 /** Página inicial: as promoções da semana, por secções, comparadas entre lojas. */
 @Component({
   selector: 'app-ofertas',
-  imports: [RouterLink, GroupCardComponent, IonHeader, IonToolbar, IonTitle, IonContent, IonSearchbar, IonChip, IonButton, IonIcon],
+  imports: [UpdateBannerComponent, RouterLink, GroupCardComponent, IonHeader, IonToolbar, IonTitle, IonContent, IonSearchbar, IonChip, IonButton, IonIcon],
   template: `
     <ion-header>
       <ion-toolbar>
@@ -27,6 +28,7 @@ const PER_SECTION = 8;
       </ion-toolbar>
     </ion-header>
     <ion-content>
+      <app-update-banner />
       <div class="wrap">
         <div class="chips" role="group" aria-label="Lojas">
           <ion-chip [outline]="offers.picked() !== null" (click)="offers.picked.set(null)">Todas as lojas</ion-chip>

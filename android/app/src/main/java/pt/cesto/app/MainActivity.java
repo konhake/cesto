@@ -9,6 +9,8 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // plugin local: descarregar e instalar a versão nova (ver UpdaterPlugin)
+        registerPlugin(UpdaterPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // A app vem de https://localhost (servidor interno do Capacitor): o WebView não precisa de file://.

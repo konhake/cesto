@@ -23,7 +23,9 @@
     "e2e:movimento": "ng build --configuration production --define \"CESTO_SEM_CONTAS=true\" --output-path dist-e2e-local && node scripts/csp.mjs dist-e2e-local/browser && node e2e/movimento.mjs",
     "e2e:contas": "ng build --configuration production --define \"CESTO_EMULATORS=true\" --output-path dist-e2e && node scripts/csp.mjs dist-e2e/browser --emulators && node scripts/emulators.mjs \"node e2e/familia.mjs\"",
     "validate:data": "tsx scraper/src/validate.ts",
-    "e2e:seguranca": "npm run build:prod && node e2e/seguranca.mjs"
+    "e2e:seguranca": "npm run build:prod && node e2e/seguranca.mjs",
+    "android:release": "node scripts/release.mjs",
+    "e2e:atualizacao": "ng build --configuration production --define \"CESTO_SEM_CONTAS=true\" --output-path dist-e2e-local && node scripts/csp.mjs dist-e2e-local/browser && node e2e/atualizacao.mjs"
   },
   "private": true,
   "packageManager": "npm@10.9.2",
@@ -37,6 +39,7 @@
     "@angular/service-worker": "^22.3.0",
     "@capacitor-firebase/authentication": "^9.0.0",
     "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.3",
     "@capacitor/core": "^9.2.0",
     "@capacitor/splash-screen": "^9.0.2",
     "@ionic/angular": "^9.1.0",
