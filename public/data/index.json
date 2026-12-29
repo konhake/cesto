@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-29T15:35:00.125Z",
+  "generatedAt": "2026-12-29T16:09:01.828Z",
   "stores": [
     {
       "id": "aldi",
       "name": "Aldi",
-      "updatedAt": "2026-12-29T15:31:57.340Z",
-      "lastAttemptAt": "2026-12-29T15:31:57.340Z",
+      "updatedAt": "2026-12-29T16:06:00.226Z",
+      "lastAttemptAt": "2026-12-29T16:06:00.226Z",
       "lastError": null,
       "status": "ok",
       "offerCount": 149,
@@ -17,8 +17,8 @@
     {
       "id": "lidl",
       "name": "Lidl",
-      "updatedAt": "2026-12-29T15:31:57.341Z",
-      "lastAttemptAt": "2026-12-29T15:31:57.341Z",
+      "updatedAt": "2026-12-29T16:06:00.227Z",
+      "lastAttemptAt": "2026-12-29T16:06:00.227Z",
       "lastError": null,
       "status": "ok",
       "offerCount": 295,
@@ -30,8 +30,8 @@
     {
       "id": "auchan",
       "name": "Auchan",
-      "updatedAt": "2026-12-29T15:31:57.341Z",
-      "lastAttemptAt": "2026-12-29T15:31:57.341Z",
+      "updatedAt": "2026-12-29T16:06:00.227Z",
+      "lastAttemptAt": "2026-12-29T16:06:00.227Z",
       "lastError": null,
       "status": "ok",
       "offerCount": 1959,
@@ -44,7 +44,7 @@
       "id": "continente",
       "name": "Continente",
       "updatedAt": "2026-12-22T14:43:41.298Z",
-      "lastAttemptAt": "2026-12-29T15:31:57.342Z",
+      "lastAttemptAt": "2026-12-29T16:06:00.227Z",
       "lastError": "HTTP 403 em https://www.continente.pt/folhetos/",
       "status": "ok",
       "offerCount": 2022,
@@ -56,8 +56,8 @@
     {
       "id": "pingodoce",
       "name": "Pingo Doce",
-      "updatedAt": "2026-12-29T15:31:57.342Z",
-      "lastAttemptAt": "2026-12-29T15:31:57.342Z",
+      "updatedAt": "2026-12-29T16:06:00.227Z",
+      "lastAttemptAt": "2026-12-29T16:06:00.227Z",
       "lastError": null,
       "status": "ok",
       "offerCount": 1292,
