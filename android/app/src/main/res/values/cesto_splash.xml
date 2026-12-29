@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Fundo do splash = fundo do tema claro (sem salto de cor para o ecrã de loading) -->
-    <color name="cesto_splash_bg">#F6F5F1</color>
+    <!-- iguais ao fundo e ao cesto do ecrã de loading (index.html), tema claro -->
+    <color name="cesto_splash_bg">#EEF1ED</color>
+    <color name="cesto_splash_corpo">#2F6F57</color>
+    <color name="cesto_splash_bordo">#3B7D64</color>
+    <color name="cesto_splash_tras">#1F4D3C</color>
+    <color name="cesto_splash_ripa">#699786</color>
 </resources>

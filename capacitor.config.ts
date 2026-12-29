@@ -14,7 +14,7 @@ const config: CapacitorConfig = {
     // para não haver "flash" branco/preto. Cor = fundo do tema claro; o escuro vem de values-night.
     SplashScreen: {
       launchAutoHide: false,
-      backgroundColor: '#f6f5f1',
+      backgroundColor: '#eef1ed',
       androidScaleType: 'CENTER_CROP',
       showSpinner: false,
     },

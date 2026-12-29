@@ -1,3 +1,4 @@
+import { MiniCestoComponent } from '../ui/mini-cesto.component';
 import { UpdateBannerComponent } from '../ui/update-banner.component';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -15,7 +16,6 @@ import {
   IonListHeader,
   IonSegment,
   IonSegmentButton,
-  IonSpinner,
   IonTitle,
   IonToggle,
   IonToolbar,
@@ -32,10 +32,9 @@ import { UpdateService } from '../core/update.service';
 
 @Component({
   selector: 'app-conta',
-  imports: [UpdateBannerComponent, 
+  imports: [MiniCestoComponent, UpdateBannerComponent, 
     FormsModule, ContaResumoComponent, IonHeader, IonToolbar, IonTitle, IonContent, IonList, IonListHeader, IonItem, IonLabel, IonToggle,
-    IonInput, IonSegment, IonSegmentButton, IonButton, IonIcon, IonSpinner,
-  ],
+    IonInput, IonSegment, IonSegmentButton, IonButton, IonIcon, ],
   template: `
     <ion-header>
       <ion-toolbar>
@@ -94,7 +93,7 @@ import { UpdateService } from '../core/update.service';
         <div class="reload">
           <ion-button fill="outline" (click)="data.load(true)" [disabled]="data.state() === 'loading'">
             @if (data.state() === 'loading') {
-              <ion-spinner slot="start" name="crescent" />
+              <app-mini-cesto slot="start" />
             } @else {
               <ion-icon slot="start" name="refresh-outline" />
             }

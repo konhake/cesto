@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="cesto_splash_bg">#121614</color>
+    <!-- iguais ao fundo e ao cesto do ecrã de loading (index.html), tema escuro -->
+    <color name="cesto_splash_bg">#0E1311</color>
+    <color name="cesto_splash_corpo">#4F9C7C</color>
+    <color name="cesto_splash_bordo">#5AA886</color>
+    <color name="cesto_splash_tras">#2A5A47</color>
+    <color name="cesto_splash_ripa">#80B8A1</color>
 </resources>

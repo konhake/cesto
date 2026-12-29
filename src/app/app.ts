@@ -110,10 +110,14 @@ export class App {
     // ---- arranque: o ecrã de loading (index.html) sai quando há sessão resolvida + índice das ofertas ----
     // o splash nativo sai logo que a app está pintada (o loading web, com a mesma cor, fica por baixo)
     afterNextRender(() => void SplashScreen.hide({ fadeOutDuration: 200 }).catch(() => undefined));
-    const w = window as Window & { cestoPronto?: () => void; cestoArranqueExpirou?: boolean };
+    const w = window as Window & { cestoPronto?: () => void; cestoProgresso?: (p: number) => void; cestoArranqueExpirou?: boolean };
+    // progresso real para o cesto do loading: app a correr, sessão resolvida, ofertas carregadas
+    w.cestoProgresso?.(0.4);
     effect(() => {
       const st = data.state();
-      if (auth.ready() && (st === 'ready' || st === 'error')) untracked(() => w.cestoPronto?.());
+      const dataDone = st === 'ready' || st === 'error';
+      untracked(() => w.cestoProgresso?.(0.4 + (auth.ready() ? 0.2 : 0) + (dataDone ? 0.2 : 0)));
+      if (auth.ready() && dataDone) untracked(() => w.cestoPronto?.());
     });
     // ao fim de 8 s o loading sai sozinho; se ainda faltar algo, aviso discreto
     const late = () => {

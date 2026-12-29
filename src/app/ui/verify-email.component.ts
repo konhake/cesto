@@ -1,5 +1,6 @@
+import { MiniCestoComponent } from './mini-cesto.component';
 import { Component, inject, input, signal } from '@angular/core';
-import { IonButton, IonIcon, IonSpinner } from '@ionic/angular';
+import { IonButton, IonIcon } from '@ionic/angular';
 import { authMessage } from '../../../shared/auth-errors';
 import { AuthService } from '../core/auth.service';
 import { ToastService } from '../core/toast.service';
@@ -7,7 +8,7 @@ import { ToastService } from '../core/toast.service';
 /** Aviso "Confirma o teu email" com "Já confirmei" e "Enviar outra vez". Só aparece se faltar confirmar. */
 @Component({
   selector: 'app-verificar-email',
-  imports: [IonButton, IonIcon, IonSpinner],
+  imports: [MiniCestoComponent, IonButton, IonIcon],
   template: `
     @if (auth.signedIn() && !auth.emailVerified()) {
       <div class="verify glass-card" role="status">
@@ -18,7 +19,7 @@ import { ToastService } from '../core/toast.service';
           <div class="row">
             <ion-button size="small" (click)="check()" [disabled]="busy()">
               @if (busy()) {
-                <ion-spinner slot="start" name="dots" />
+                <app-mini-cesto slot="start" />
               }
               Já confirmei
             </ion-button>

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Splash nativo (Android 12+): o cesto vazio, à mesma escala e no mesmo sítio que o primeiro frame
+     do ecrã de loading (index.html, .cena de 158 px centrada). 288 dp; o conteúdo cabe no círculo de 192 dp.
+     Coordenadas iguais às do SVG do loading (viewBox 240x232), escaladas por 0,66 e centradas. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <group
+        android:scaleX="0.66"
+        android:scaleY="0.66"
+        android:translateX="64.8"
+        android:translateY="67.44">
+        <path
+            android:pathData="M60,118 C60,53 180,53 180,118"
+            android:strokeColor="@color/cesto_splash_corpo"
+            android:strokeWidth="14"
+            android:strokeLineCap="round" />
+        <path
+            android:fillColor="@color/cesto_splash_tras"
+            android:pathData="M34,113 Q120,92 206,113 V124 H34 Z" />
+        <path
+            android:fillColor="@color/cesto_splash_corpo"
+            android:pathData="M44,134 H196 L181,212 Q178,224 166,224 H74 Q62,224 59,212 Z" />
+        <path
+            android:pathData="M89,154 L95,207 M120,154 V207 M151,154 L145,207"
+            android:strokeColor="@color/cesto_splash_ripa"
+            android:strokeWidth="9"
+            android:strokeLineCap="round" />
+        <path
+            android:fillColor="@color/cesto_splash_bordo"
+            android:pathData="M40,110 H200 A13,13 0 0 1 200,136 H40 A13,13 0 0 1 40,110 Z" />
+    </group>
+</vector>

@@ -1,6 +1,7 @@
+import { MiniCestoComponent } from '../ui/mini-cesto.component';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { AlertController, IonButton, IonContent, IonHeader, IonIcon, IonSpinner, IonTitle, IonToolbar } from '@ionic/angular';
+import { AlertController, IonButton, IonContent, IonHeader, IonIcon, IonTitle, IonToolbar } from '@ionic/angular';
 import { authMessage } from '../../../shared/auth-errors';
 import { FamilyError, type InviteDoc } from '../../../shared/family-ops';
 import { AuthService } from '../core/auth.service';
@@ -12,7 +13,7 @@ import { VerifyEmailComponent } from '../ui/verify-email.component';
 /** /convite/:code — "Juntar-te ao plano de …?" */
 @Component({
   selector: 'app-convite',
-  imports: [IonHeader, IonToolbar, IonTitle, IonContent, IonButton, IonIcon, IonSpinner, VerifyEmailComponent],
+  imports: [MiniCestoComponent, IonHeader, IonToolbar, IonTitle, IonContent, IonButton, IonIcon, VerifyEmailComponent],
   template: `
     <ion-header>
       <ion-toolbar><ion-title>Convite</ion-title></ion-toolbar>
@@ -38,7 +39,7 @@ import { VerifyEmailComponent } from '../ui/verify-email.component';
           <div class="stack">
             <ion-button expand="block" (click)="join()" [disabled]="busy() || !auth.emailVerified()">
               @if (busy()) {
-                <ion-spinner slot="start" name="crescent" />
+                <app-mini-cesto slot="start" />
               }
               Juntar-me
             </ion-button>

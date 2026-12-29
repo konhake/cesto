@@ -1,7 +1,8 @@
+import { MiniCestoComponent } from '../ui/mini-cesto.component';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { IonButton, IonContent, IonHeader, IonIcon, IonInput, IonInputPasswordToggle, IonItem, IonList, IonSpinner, IonTitle, IonToolbar } from '@ionic/angular';
+import { IonButton, IonContent, IonHeader, IonIcon, IonInput, IonInputPasswordToggle, IonItem, IonList, IonTitle, IonToolbar } from '@ionic/angular';
 import { type AuthMethod, checkSignIn, checkSignUp } from '../../../shared/auth-errors';
 import { AuthService, type LastAuthError } from '../core/auth.service';
 import { ToastService } from '../core/toast.service';
@@ -11,7 +12,7 @@ type Mode = 'entrar' | 'criar' | 'recuperar';
 /** Entrar, criar conta e recuperar palavra-passe (o modo vem da rota). */
 @Component({
   selector: 'app-entrar',
-  imports: [FormsModule, RouterLink, IonHeader, IonToolbar, IonTitle, IonContent, IonList, IonItem, IonInput, IonInputPasswordToggle, IonButton, IonIcon, IonSpinner],
+  imports: [MiniCestoComponent, FormsModule, RouterLink, IonHeader, IonToolbar, IonTitle, IonContent, IonList, IonItem, IonInput, IonInputPasswordToggle, IonButton, IonIcon],
   template: `
     <ion-header>
       <ion-toolbar>
@@ -63,7 +64,7 @@ type Mode = 'entrar' | 'criar' | 'recuperar';
           }
           <ion-button class="main" expand="block" type="submit" [disabled]="busy()">
             @if (busy()) {
-              <ion-spinner name="dots" />
+              <app-mini-cesto />
             } @else {
               {{ mode() === 'entrar' ? 'Entrar' : mode() === 'criar' ? 'Criar conta' : 'Enviar link' }}
             }

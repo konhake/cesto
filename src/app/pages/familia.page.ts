@@ -1,3 +1,4 @@
+import { MiniCestoComponent } from '../ui/mini-cesto.component';
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import {
@@ -12,7 +13,6 @@ import {
   IonLabel,
   IonList,
   IonListHeader,
-  IonSpinner,
   IonTitle,
   IonToolbar,
 } from '@ionic/angular';
@@ -28,7 +28,7 @@ import { VerifyEmailComponent } from '../ui/verify-email.component';
 
 @Component({
   selector: 'app-familia',
-  imports: [IonHeader, IonToolbar, IonTitle, IonButtons, IonBackButton, IonButton, IonContent, IonList, IonListHeader, IonItem, IonLabel, IonIcon, IonSpinner, VerifyEmailComponent],
+  imports: [MiniCestoComponent, IonHeader, IonToolbar, IonTitle, IonButtons, IonBackButton, IonButton, IonContent, IonList, IonListHeader, IonItem, IonLabel, IonIcon, VerifyEmailComponent],
   template: `
     <ion-header>
       <ion-toolbar>
@@ -114,7 +114,7 @@ import { VerifyEmailComponent } from '../ui/verify-email.component';
           <div class="pad">
             <ion-button color="danger" fill="outline" expand="block" (click)="leave()" [disabled]="busy()">
               @if (busy()) {
-                <ion-spinner slot="start" name="crescent" />
+                <app-mini-cesto slot="start" />
               }
               Romper ligação
             </ion-button>
