@@ -7,11 +7,12 @@ import { AuthService } from '../core/auth.service';
 import { FamilyService } from '../core/family.service';
 import { ListsService } from '../core/lists.service';
 import { ToastService } from '../core/toast.service';
+import { VerifyEmailComponent } from '../ui/verify-email.component';
 
 /** /convite/:code — "Juntar-te ao plano de …?" */
 @Component({
   selector: 'app-convite',
-  imports: [IonHeader, IonToolbar, IonTitle, IonContent, IonButton, IonIcon, IonSpinner],
+  imports: [IonHeader, IonToolbar, IonTitle, IonContent, IonButton, IonIcon, IonSpinner, VerifyEmailComponent],
   template: `
     <ion-header>
       <ion-toolbar><ion-title>Convite</ion-title></ion-toolbar>
@@ -33,8 +34,9 @@ import { ToastService } from '../core/toast.service';
             <h2>Juntar-te ao plano de {{ inv.ownerName || 'família' }}?</h2>
             <p>“{{ inv.familyName }}”. Passas a ver e editar as listas da família, em tempo real. Podes sair quando quiseres.</p>
           </div>
+          <app-verificar-email reason="Para entrar no plano, falta confirmar o email." />
           <div class="stack">
-            <ion-button expand="block" (click)="join()" [disabled]="busy()">
+            <ion-button expand="block" (click)="join()" [disabled]="busy() || !auth.emailVerified()">
               @if (busy()) {
                 <ion-spinner slot="start" name="crescent" />
               }
@@ -54,7 +56,7 @@ import { ToastService } from '../core/toast.service';
 export class ConvitePage implements OnInit {
   protected readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-  private readonly auth = inject(AuthService);
+  protected readonly auth = inject(AuthService);
   private readonly family = inject(FamilyService);
   private readonly lists = inject(ListsService);
   private readonly alert = inject(AlertController);

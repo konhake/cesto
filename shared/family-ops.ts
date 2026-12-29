@@ -6,7 +6,7 @@
  * (as cópias usam o mesmo id, por isso repetir não duplica).
  */
 import type { ListItem } from './compare';
-import { checkInvite, generateInviteCode, INVITE_HOURS, type InviteInfo, isValidInviteCode, normalizeInviteCode } from './invite';
+import { checkInvite, generateInviteCode, INVITE_HOURS, INVITE_MAX_USES, type InviteInfo, isValidInviteCode, normalizeInviteCode } from './invite';
 
 export const DEFAULT_MAX_MEMBERS = 6;
 
@@ -107,6 +107,8 @@ export async function createInvite(store: CestoStore, me: Me, family: FamilyDoc,
       createdBy: me.uid,
       expiresAt: now + INVITE_HOURS * 3600_000 - 60_000,
       revoked: false,
+      maxUses: INVITE_MAX_USES,
+      uses: 0,
     };
     if (await store.createInvite(inv)) return inv;
   }
@@ -116,7 +118,7 @@ export async function createInvite(store: CestoStore, me: Me, family: FamilyDoc,
 /** Antes de juntar: confirma o código e devolve o convite (para "Juntar-te ao plano de …?"). */
 export async function previewInvite(store: CestoStore, rawCode: string, now: number, currentFamilyId: string | null): Promise<InviteDoc> {
   const code = normalizeInviteCode(rawCode);
-  if (!isValidInviteCode(code)) throw new FamilyError('O código tem 6 letras e números (sem O, 0, I nem 1).');
+  if (!isValidInviteCode(code)) throw new FamilyError('O código tem 8 letras e números (sem O, 0, I nem 1).');
   const inv = await store.getInvite(code);
   const c = checkInvite(inv, now, { alreadyIn: currentFamilyId });
   if (!c.ok) throw new FamilyError(c.reason);

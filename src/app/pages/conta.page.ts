@@ -161,6 +161,12 @@ import { ToastService } from '../core/toast.service';
             </ion-label>
           </ion-item>
         </ion-list>
+        <ion-list-header>Privacidade</ion-list-header>
+        <div class="glass-card privacy">
+          <p><strong>Na tua conta</strong> (Firebase, na Google): o nome, o email, as listas e o plano familiar. A família vê o teu nome, não o teu email.</p>
+          <p><strong>Só neste telemóvel</strong>: a localização de "Perto de mim" (usada aqui e esquecida ao fechar), as preferências e as listas sem conta.</p>
+          <p>Nada é vendido nem partilhado. Ao terminar sessão, a cópia das listas da conta sai deste dispositivo.</p>
+        </div>
         <p class="muted tiny pad">
           Os dados vêm dos folhetos e lojas online públicos, atualizados algumas vezes por semana.
           Os preços podem variar em cada loja. Uso pessoal.
@@ -199,6 +205,9 @@ import { ToastService } from '../core/toast.service';
     .warn-text { color: var(--ion-color-warning-shade); }
     .more { margin: 4px 0 8px; }
     .more summary { min-height: 44px; display: flex; align-items: center; padding: 0 16px; cursor: pointer; color: var(--ion-color-medium-shade); }
+    .privacy { margin: 0 16px 12px; padding: 12px 14px; font-size: 0.9rem; line-height: 1.45; }
+    .privacy p { margin: 0 0 6px; }
+    .privacy p:last-child { margin: 0; }
     .diag { padding: 0 16px; }
     .diag p { margin: 0 0 6px; }
     .diag pre { white-space: pre-wrap; word-break: break-word; user-select: text; font-size: 0.8rem; margin: 0; padding: 8px; border-radius: 8px; background: var(--cesto-soft); }

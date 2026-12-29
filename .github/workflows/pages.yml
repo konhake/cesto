@@ -22,10 +22,10 @@ on:
   push:
     branches: [main]
 
+# Permissões mínimas: por defeito só ler; cada job pede o que precisa.
+# As actions estão fixadas por SHA (a versão vem no comentário); o Dependabot propõe atualizações.
 permissions:
-  contents: write
-  pages: write
-  id-token: write
+  contents: read
 
 concurrency:
   group: pages
@@ -36,15 +36,17 @@ jobs:
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 150
+    permissions:
+      contents: write # commit dos dados em public/data
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
           cache: npm
       - run: npm ci
       # Cache em disco do scraper (robots.txt, fichas de produto do Pingo Doce) entre corridas
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: scraper/.cache
           key: scraper-cache-${{ github.run_id }}
@@ -52,20 +54,29 @@ jobs:
       - name: Recolher folhetos
         # os horários dos combustíveis só recolhem combustíveis
         if: github.event.schedule != '17 6 * * *' && github.event.schedule != '47 11 * * *' && github.event.schedule != '37 18 * * *'
+        # o texto do formulário passa por variável (nunca colado no script) e só aceita letras, hífen e vírgulas
+        env:
+          LOJAS: ${{ github.event.inputs.lojas }}
         run: |
-          if [ -n "${{ github.event.inputs.lojas }}" ]; then
-            npm run scrape -- --only "${{ github.event.inputs.lojas }}"
+          if [ -n "$LOJAS" ]; then
+            if ! printf '%s' "$LOJAS" | grep -Eq '^[a-z0-9,-]{1,100}$'; then echo "Lojas inválidas: usa ex. aldi,lidl"; exit 1; fi
+            npm run scrape -- --only "$LOJAS"
           else
             npm run scrape
           fi
       - name: Recolher combustíveis
         # uma falha mantém os dados anteriores (o erro fica em public/data/fuel/index.json)
         run: npm run scrape:fuel
+      - name: Validar os dados antes de publicar
+        # esquema, tamanhos e preços; um ficheiro anómalo é reposto a partir do último commit bom
+        run: npx tsx scraper/src/validate.ts --restore
       - name: Guardar dados no repositório
         run: |
           git config user.name "cesto-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # só os dados públicos entram no commit
           git add public/data
+          if git diff --cached --name-only | grep -v '^public/data/'; then echo "Ficheiros fora de public/data"; exit 1; fi
           if git diff --cached --quiet; then
             echo "Sem alterações nos dados."
           else
@@ -74,7 +85,7 @@ jobs:
           fi
       - name: Guardar log
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: log-recolha
           path: scraper/.logs/
@@ -84,24 +95,32 @@ jobs:
     needs: recolher
     if: always() && (needs.recolher.result == 'success' || needs.recolher.result == 'skipped')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: main # inclui o commit de dados acabado de fazer
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
           cache: npm
       - run: npm ci
       - run: npm run test:logic
+      - name: Validar os dados
+        run: npx tsx scraper/src/validate.ts
       - name: Build
         run: npx ng build --configuration production --base-href "/${{ github.event.repository.name }}/"
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - name: Content-Security-Policy
+        run: node scripts/csp.mjs dist/cesto/browser
+      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           path: dist/cesto/browser
       - id: deploy
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5

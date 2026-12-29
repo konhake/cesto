@@ -169,7 +169,7 @@ const PAGE = 10;
                 }
               </div>
               <div class="actions">
-                <a class="btn primary" [href]="mapUrl(c)" target="_blank" rel="noopener"><ion-icon name="map-outline" aria-hidden="true" />Ver no mapa</a>
+                <a class="btn primary" [href]="mapUrl(c)" target="_blank" rel="noopener noreferrer"><ion-icon name="map-outline" aria-hidden="true" />Ver no mapa</a>
                 <button class="btn" (click)="seeAll()"><ion-icon name="list-outline" aria-hidden="true" />Ver todos</button>
               </div>
               @if (fuel.compensa(); as w) {
@@ -258,7 +258,7 @@ const PAGE = 10;
             }
           }
           <p class="source muted small">
-            Fonte: <a [href]="sourceUrl()" target="_blank" rel="noopener">DGEG — Preços dos Combustíveis Online</a>. Preços afixados nos postos, comunicados pelos próprios postos.
+            Fonte: <a [href]="sourceUrl()" target="_blank" rel="noopener noreferrer">DGEG — Preços dos Combustíveis Online</a>. Preços afixados nos postos, comunicados pelos próprios postos.
             @if (fuel.index(); as ix) {
               Recolhidos {{ ago(ix.generatedAt) }} ({{ ddmm(ix.generatedAt) }}).
             }
@@ -306,7 +306,7 @@ const PAGE = 10;
               @if (fuel.hasStoreCard(pt.supermarketId)) {
                 <p class="hint small">Compras no {{ pt.supermarket }}? Esta marca dá-te {{ pt.kind === 'per_liter' ? 'desconto' : 'saldo' }} para combustível.</p>
               }
-              <p class="muted small pfoot">Verificado em {{ ddmm(pt.verifiedAt) }} · <a [href]="pt.sourceUrl" target="_blank" rel="noopener">Ver condições</a></p>
+              <p class="muted small pfoot">Verificado em {{ ddmm(pt.verifiedAt) }} · <a [href]="pt.sourceUrl" target="_blank" rel="noopener noreferrer">Ver condições</a></p>
             </article>
           }
           <p class="muted small source">Só incluímos parcerias confirmadas nos sites oficiais. Os valores podem mudar sem aviso.</p>
@@ -557,7 +557,7 @@ export class CombustivelPage {
       header: s.name,
       subHeader: `${s.address} · ${s.municipality}. ${fuelEur(r.price)}/${this.unit()}, atualizado ${ago(r.updatedAt)}.`,
       buttons: [
-        { text: 'Ver no mapa', icon: 'map-outline', handler: () => void window.open(this.mapUrl(r), '_blank', 'noopener') },
+        { text: 'Ver no mapa', icon: 'map-outline', handler: () => void window.open(this.mapUrl(r), '_blank', 'noopener,noreferrer') },
         ...ps.map((p) => ({ text: `Desconto ${p.supermarket}: ver condições`, icon: 'pricetag-outline', handler: () => this.openPartner(p) })),
         { text: 'Fechar', role: 'cancel' },
       ],

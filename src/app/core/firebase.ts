@@ -9,11 +9,13 @@ import {
   initializeAuth,
 } from 'firebase/auth';
 import {
+  clearIndexedDbPersistence,
   connectFirestoreEmulator,
   type Firestore,
   initializeFirestore,
   persistentLocalCache,
   persistentMultipleTabManager,
+  terminate,
 } from 'firebase/firestore';
 import { firebaseConfig, useEmulators, withoutAccounts } from '../../environments/environment';
 
@@ -55,4 +57,17 @@ export function firestore(): Firestore {
     if (useEmulators) connectFirestoreEmulator(db, '127.0.0.1', 8080);
   }
   return db;
+}
+
+/**
+ * Ao terminar sessão: fecha o Firestore (todos os listeners param) e apaga a cópia local
+ * das listas da conta (IndexedDB). A próxima sessão abre uma instância nova.
+ */
+export async function closeFirestore(): Promise<void> {
+  const d = db;
+  if (!d) return;
+  db = null;
+  await terminate(d).catch(() => undefined);
+  // falha se outro separador ainda tiver a app aberta: nesse caso a cópia fica até ao próximo logout
+  await clearIndexedDbPersistence(d).catch(() => undefined);
 }

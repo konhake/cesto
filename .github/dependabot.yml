@@ -1,0 +1,29 @@
+# Atualizações de segurança e de versões, todas as semanas (segunda de manhã).
+# As do npm vêm agrupadas para não encher a lista de pull requests.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '07:00'
+      timezone: Europe/Lisbon
+    open-pull-requests-limit: 5
+    groups:
+      angular:
+        patterns: ['@angular/*', '@angular-devkit/*']
+      ionic-capacitor:
+        patterns: ['@ionic/*', '@capacitor/*', '@capacitor-firebase/*', 'ionicons']
+      firebase:
+        patterns: ['firebase', 'firebase-tools', '@firebase/*']
+      outras:
+        patterns: ['*']
+        exclude-patterns: ['@angular/*', '@angular-devkit/*', '@ionic/*', '@capacitor/*', '@capacitor-firebase/*', 'ionicons', 'firebase', 'firebase-tools', '@firebase/*']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '07:00'
+      timezone: Europe/Lisbon

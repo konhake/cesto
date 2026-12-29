@@ -1,0 +1,5 @@
+# Falsos positivos do gitleaks, revistos à mão (ver docs/seguranca.md):
+# - fuel.service.ts: "cesto.combustivel.v1" é o nome de uma chave do localStorage, não um segredo.
+# - environment.ts: a apiKey web do Firebase é pública por desenho; a proteção são as regras e as restrições da chave.
+93967652fe5eb3b8f00ce9dc185c3f200e747016:src/app/core/fuel.service.ts:generic-api-key:39
+e0b9a930d8acab0616f393b06d3e61187388f661:src/environments/environment.ts:gcp-api-key:11

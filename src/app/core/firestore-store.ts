@@ -21,6 +21,20 @@ const BATCH_MAX = 450;
 
 const ms = (v: unknown): number => (v instanceof Timestamp ? v.toMillis() : typeof v === 'number' ? v : 0);
 
+function inviteFrom(code: string, d: Record<string, unknown>): InviteDoc {
+  return {
+    code,
+    familyId: d['familyId'] as string,
+    familyName: d['familyName'] as string,
+    ownerName: d['ownerName'] as string,
+    createdBy: d['createdBy'] as string,
+    expiresAt: ms(d['expiresAt']),
+    revoked: !!d['revoked'],
+    maxUses: typeof d['maxUses'] === 'number' ? d['maxUses'] : 5,
+    uses: typeof d['uses'] === 'number' ? d['uses'] : 0,
+  };
+}
+
 /** Item para gravar: sem id (é o id do documento) e sem `undefined`. */
 export function itemData(i: ItemDoc, uid: string): Record<string, unknown> {
   const { id: _id, ...rest } = i;
@@ -67,6 +81,8 @@ export class FirestoreStore implements CestoStore {
     const b = writeBatch(this.db);
     b.set(doc(this.db, 'families', familyId, 'members', m.uid), { displayName: m.displayName, joinedAt: serverTimestamp(), inviteCode: m.inviteCode });
     b.update(doc(this.db, 'families', familyId), { memberCount: increment(1) });
+    // as regras exigem que o contador de usos do convite suba no mesmo batch
+    if (m.inviteCode) b.update(doc(this.db, 'invites', m.inviteCode), { uses: increment(1) });
     await b.commit();
   }
 
@@ -98,6 +114,8 @@ export class FirestoreStore implements CestoStore {
         createdAt: serverTimestamp(),
         expiresAt: Timestamp.fromMillis(inv.expiresAt),
         revoked: false,
+        maxUses: inv.maxUses ?? 5,
+        uses: 0,
       });
       return true;
     } catch (e) {
@@ -111,15 +129,12 @@ export class FirestoreStore implements CestoStore {
     const s = await getDoc(doc(this.db, 'invites', code));
     if (!s.exists()) return null;
     const d = s.data();
-    return { code, familyId: d['familyId'], familyName: d['familyName'], ownerName: d['ownerName'], createdBy: d['createdBy'], expiresAt: ms(d['expiresAt']), revoked: !!d['revoked'] };
+    return inviteFrom(code, d);
   }
 
   async listMyInvites(uid: string): Promise<InviteDoc[]> {
     const s = await getDocs(query(collection(this.db, 'invites'), where('createdBy', '==', uid)));
-    return s.docs.map((x) => {
-      const d = x.data();
-      return { code: x.id, familyId: d['familyId'], familyName: d['familyName'], ownerName: d['ownerName'], createdBy: d['createdBy'], expiresAt: ms(d['expiresAt']), revoked: !!d['revoked'] };
-    });
+    return s.docs.map((x) => inviteFrom(x.id, x.data()));
   }
 
   async revokeInvite(code: string): Promise<void> {
@@ -153,8 +168,12 @@ export class FirestoreStore implements CestoStore {
   async putList(spaceId: string, list: ListDoc, items: ItemDoc[]): Promise<void> {
     const uid = this.uid();
     const listRef = doc(this.db, 'spaces', spaceId, 'lists', list.id);
-    // a lista primeiro (as regras dos itens não dependem dela, mas assim nunca há itens órfãos visíveis)
-    await setDoc(listRef, { name: list.name, createdBy: list.createdBy, createdAt: serverTimestamp(), updatedAt: serverTimestamp(), archived: list.archived, order: list.order });
+    // a lista primeiro (as regras dos itens não dependem dela, mas assim nunca há itens órfãos visíveis).
+    // Ao repetir (mesmo id) não se mexe em createdAt nem createdBy: as regras não deixam.
+    const fields = { name: list.name, updatedAt: serverTimestamp(), archived: list.archived, order: list.order };
+    const existing = await getDoc(listRef).catch(() => null);
+    if (existing?.exists()) await setDoc(listRef, fields, { merge: true });
+    else await setDoc(listRef, { ...fields, createdBy: list.createdBy, createdAt: serverTimestamp() });
     for (let i = 0; i < items.length; i += BATCH_MAX) {
       const b = writeBatch(this.db);
       for (const it of items.slice(i, i + BATCH_MAX)) b.set(doc(listRef, 'items', it.id), itemData(it, uid));

@@ -15,6 +15,7 @@ const define = url ? ` --define "CESTO_DATA_URL='${url}'"` : '';
 console.log(url ? `Dados online: ${url}` : 'Sem CESTO_DATA_URL: a app usa só os dados incluídos no APK.');
 
 run(`npx ng build --configuration production${define}`);
+run('node scripts/csp.mjs dist/cesto/browser');
 run('npx cap sync android');
 
 // Java e SDK do Android Studio, se não estiverem definidos

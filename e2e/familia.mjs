@@ -59,11 +59,28 @@ async function person(name, { mobile, theme }) {
 
 const text = async (page, sel = 'ion-router-outlet') => (await page.locator(sel).last().innerText()).replace(/\s+/g, ' ');
 const alertButton = (page, label) => page.locator('ion-alert button').filter({ hasText: new RegExp(`^${label}$`, 'i') }).last();
+const PASSWORD = 'palavra-teste-123';
+
+/** Confirma o email no emulador do Auth (abre o link que o Firebase "enviou"). */
+async function confirmEmail(email) {
+  const r = await (await fetch('http://127.0.0.1:9099/emulator/v1/projects/demo-cesto/oobCodes')).json();
+  const code = [...(r.oobCodes ?? [])].reverse().find((c) => c.requestType === 'VERIFY_EMAIL' && c.email === email);
+  if (!code) return false;
+  const res = await fetch(code.oobLink.replace('localhost', '127.0.0.1'));
+  return res.ok;
+}
+
+/** Responde ao "Confirma que és tu" com a palavra-passe. */
+async function reauth(p) {
+  await p.page.locator('ion-alert input[type="password"]').waitFor({ timeout: 10000 });
+  await p.page.locator('ion-alert input[type="password"]').fill(PASSWORD);
+  await alertButton(p.page, 'Confirmar').click();
+}
 
 async function signUp(p, name, email) {
   await p.page.locator('app-entrar').last().locator('ion-input').nth(0).locator('input').fill(name);
   await p.page.locator('app-entrar').last().locator('ion-input').nth(1).locator('input').fill(email);
-  await p.page.locator('app-entrar').last().locator('ion-input').nth(2).locator('input').fill('palavra-teste-123');
+  await p.page.locator('app-entrar').last().locator('ion-input').nth(2).locator('input').fill(PASSWORD);
   await p.page.getByRole('button', { name: 'Criar conta' }).click();
 }
 
@@ -110,8 +127,15 @@ check(anaList.includes('leite') && anaList.includes('2 un') && anaList.includes(
 check(/€/.test(await text(ana.page, 'app-cesto .summary .total')) && (await ana.page.locator('app-cesto .store-head').count()) >= 1, '[ana] cesto com total e itens por loja');
 await ana.shot('05-lista');
 
-// ---------- Ana: criar plano familiar e convidar ----------
+// ---------- Ana: confirmar o email, criar plano familiar e convidar ----------
 await ana.page.goto(BASE + '#/conta/familia');
+await ana.page.getByText('Confirma o teu email').waitFor({ timeout: 15000 });
+check(await ana.page.getByRole('button', { name: 'Criar plano familiar' }).isDisabled(), '[ana] email por confirmar: "Criar plano familiar" fica desligado e explica porquê');
+await ana.shot('05b-confirmar-email');
+check(await confirmEmail('ana@example.com'), '[ana] o Firebase enviou o email de confirmação (emulador)');
+await ana.page.getByRole('button', { name: 'Já confirmei' }).click();
+await ana.page.locator('app-toast-host .toast:not(.leaving)').filter({ hasText: 'Email confirmado' }).waitFor({ timeout: 10000 }).then(() => true, () => false)
+  .then((ok) => check(ok, '[ana] "Já confirmei" → "Email confirmado."'));
 await ana.page.getByRole('button', { name: 'Criar plano familiar' }).click();
 await ana.page.locator('ion-alert input').fill('Casa de Teste');
 await alertButton(ana.page, 'Criar').click();
@@ -121,7 +145,7 @@ await ana.page.getByRole('button', { name: /Convidar alguém/ }).waitFor({ timeo
 await ana.page.getByRole('button', { name: /Convidar alguém/ }).click();
 await ana.page.locator('.code-card .code').waitFor({ timeout: 15000 });
 const code = (await ana.page.locator('.code-card .code').innerText()).trim();
-check(/^[A-HJ-NP-Z2-9]{6}$/.test(code), `[ana] código de convite com 6 caracteres sem confundíveis (${code})`);
+check(/^[A-HJ-NP-Z2-9]{8}$/.test(code), `[ana] código de convite com 8 caracteres sem confundíveis (${code})`);
 await ana.shot('06-plano-familiar');
 
 // ---------- Rui: abre o link do convite, cria conta, junta-se ----------
@@ -139,6 +163,11 @@ await rui.page.getByText(/Juntar-te ao plano de Ana/).waitFor({ timeout: 15000 }
 });
 await rui.shot('07-convite');
 check(true, '[rui] o link do convite leva a criar conta e volta ao convite ("Juntar-te ao plano de Ana?")');
+check(await rui.page.getByRole('button', { name: 'Juntar-me' }).isDisabled(), '[rui] email por confirmar: "Juntar-me" desligado');
+await confirmEmail('rui@example.com');
+await rui.page.getByRole('button', { name: 'Já confirmei' }).click();
+await rui.page.locator('app-convite').getByRole('button', { name: 'Juntar-me' }).and(rui.page.locator(':not([disabled])')).waitFor({ timeout: 10000 }).catch(() => {});
+await wait(300);
 await rui.page.getByRole('button', { name: 'Juntar-me' }).click();
 const askShare = await rui.page.locator('ion-alert').count();
 if (askShare) await alertButton(rui.page, 'Ficam só minhas').click();
@@ -213,9 +242,11 @@ await ana.page.goto(BASE + '#/conta/familia');
 await ana.page.getByText('Quem está no plano (1 de 6)').waitFor({ timeout: 15000 });
 check(true, '[ana] o plano passou a ter 1 pessoa');
 
-// ---------- Ana rompe a ligação (sozinha: o plano acaba e leva as listas) ----------
+// ---------- Ana rompe a ligação (sozinha: o plano acaba e leva as listas; dona → confirma quem é) ----------
 await ana.page.getByRole('button', { name: /Romper ligação/ }).click();
 await alertButton(ana.page, 'Romper ligação').click();
+await reauth(ana);
+check(true, '[ana] dona a desfazer o plano: pede a palavra-passe outra vez');
 await ana.page.waitForURL(/#\/cesto/, { timeout: 15000 });
 await wait(1000);
 anaList = await text(ana.page, 'app-cesto');
@@ -226,6 +257,14 @@ await ana.shot('11-ana-sozinha');
 await ana.page.goto(BASE + '#/conta');
 await ana.page.getByRole('button', { name: 'Terminar sessão' }).click();
 await ana.page.waitForURL(/ofertas/);
+await wait(800);
+const leftovers = await ana.page.evaluate(async () => {
+  const keys = Object.keys(localStorage).filter((k) => /lista-ativa|ultimo-erro/.test(k));
+  const dbs = (await indexedDB.databases?.()) ?? [];
+  return { keys, firestore: dbs.filter((d) => /firestore/i.test(d.name ?? '')).map((d) => d.name) };
+});
+check(leftovers.keys.length === 0, `[ana] terminar sessão limpa a lista ativa e o último erro (${leftovers.keys.join(', ') || 'nada'})`);
+check(leftovers.firestore.length === 0, `[ana] terminar sessão apaga a cópia local do Firestore (${leftovers.firestore.join(', ') || 'nenhuma'})`);
 check((await text(ana.page)).length > 0, '[ana] sem sessão, as Ofertas continuam visíveis');
 await ana.page.locator('app-ofertas app-group-card ion-button.add').first().waitFor({ timeout: 15000 });
 await ana.page.locator('app-ofertas app-group-card ion-button.add').first().click();
@@ -240,6 +279,21 @@ await ana.page.locator('app-entrar').last().locator('ion-input').nth(1).locator(
 await ana.page.locator('app-entrar').last().getByRole('button', { name: 'Entrar', exact: true }).click();
 await ana.page.getByText('Email ou palavra-passe errados.').waitFor({ timeout: 10000 });
 check(true, '[ana] palavra-passe errada: "Email ou palavra-passe errados."');
+
+// ---------- Rui apaga a conta (confirma quem é; perfil, listas e conta desaparecem) ----------
+await rui.page.goto(BASE + '#/conta');
+await rui.page.getByRole('button', { name: 'Apagar conta' }).click();
+await alertButton(rui.page, 'Apagar conta').click();
+await reauth(rui);
+await rui.page.waitForURL(/ofertas/, { timeout: 20000 });
+await rui.page.locator('app-toast-host .toast').filter({ hasText: 'Conta apagada' }).waitFor({ timeout: 10000 }).then(() => true, () => false)
+  .then((ok) => check(ok, '[rui] apagar conta: pede a palavra-passe e diz "Conta apagada."'));
+const accounts = await (await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/demo-cesto/accounts:query', {
+  method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer owner' }, body: JSON.stringify({ returnUserInfo: true }),
+})).json();
+check(!(accounts.userInfo ?? []).some((u) => u.email === 'rui@example.com'), '[rui] a conta já não existe no Auth');
+const ruiDocs = await (await fetch('http://127.0.0.1:8080/v1/projects/demo-cesto/databases/(default)/documents/users', { headers: { Authorization: 'Bearer owner' } })).json();
+check(!(ruiDocs.documents ?? []).some((d) => /rui@example\.com/.test(JSON.stringify(d))), '[rui] o perfil foi apagado do Firestore');
 
 check(ana.errors.length === 0, `[ana] sem erros JavaScript${ana.errors.length ? ': ' + ana.errors.join(' | ') : ''}`);
 check(rui.errors.length === 0, `[rui] sem erros JavaScript${rui.errors.length ? ': ' + rui.errors.join(' | ') : ''}`);

@@ -1,3 +1,5 @@
+import { passwordProblem, redact } from './security';
+
 /** Mensagens curtas, em PT-PT, para os erros do Firebase Auth/Firestore. */
 const MESSAGES: Record<string, string> = {
   'auth/invalid-credential': 'Email ou palavra-passe errados.',
@@ -7,12 +9,13 @@ const MESSAGES: Record<string, string> = {
   'auth/missing-email': 'Escreve o teu email.',
   'auth/missing-password': 'Escreve a palavra-passe.',
   'auth/email-already-in-use': 'Já existe uma conta com este email. Experimenta entrar.',
-  'auth/weak-password': 'A palavra-passe precisa de pelo menos 6 caracteres.',
+  'auth/weak-password': 'A palavra-passe precisa de pelo menos 10 caracteres.',
+  'auth/password-does-not-meet-requirements': 'A palavra-passe precisa de pelo menos 10 caracteres.',
   'auth/too-many-requests': 'Demasiadas tentativas. Espera um pouco e tenta outra vez.',
   'auth/network-request-failed': 'Sem ligação à internet. Verifica a rede e tenta outra vez.',
   'auth/unauthorized-domain': 'Este endereço não está autorizado no Firebase.',
   'auth/popup-blocked': 'O browser bloqueou a janela do Google. Permite janelas para este site.',
-  'auth/requires-recent-login': 'Por segurança, sai e volta a entrar antes de fazer isto.',
+  'auth/requires-recent-login': 'Por segurança, confirma outra vez quem és antes de fazer isto.',
   'auth/account-exists-with-different-credential': 'Este email já tem conta com outro método. Entra com email e palavra-passe.',
   'auth/user-disabled': 'Esta conta foi desativada.',
   'auth/operation-not-allowed': 'Este método de entrada não está ativo no Firebase.',
@@ -78,13 +81,14 @@ export function authMessage(e: unknown): string {
 
 /** Texto para copiar: código, mensagem original, onde e quando. */
 export function technicalReport(i: AuthErrorInfo, where: string, at: Date = new Date()): string {
-  return [`código: ${i.code || '(sem código)'}`, `mensagem: ${i.detail || '(vazia)'}`, `onde: ${where}`, `quando: ${at.toISOString()}`].join('\n');
+  // sem emails, tokens, uids nem localização: a pessoa pode copiar e enviar isto
+  return redact([`código: ${i.code || '(sem código)'}`, `mensagem: ${i.detail || '(vazia)'}`, `onde: ${where}`, `quando: ${at.toISOString()}`].join('\n'));
 }
 
 /** Validação antes de chamar o Firebase (para não deixar botões mudos). */
 export function checkSignUp(name: string, email: string, password: string): string | null {
   if (!name.trim()) return 'Escreve o teu nome.';
-  return checkSignIn(email, password) ?? (password.length < 6 ? 'A palavra-passe precisa de pelo menos 6 caracteres.' : null);
+  return checkSignIn(email, password) ?? passwordProblem(password, { email, name });
 }
 
 export function checkSignIn(email: string, password: string): string | null {

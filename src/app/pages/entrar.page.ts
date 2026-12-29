@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { IonButton, IonContent, IonHeader, IonIcon, IonInput, IonItem, IonList, IonSpinner, IonTitle, IonToolbar } from '@ionic/angular';
+import { IonButton, IonContent, IonHeader, IonIcon, IonInput, IonInputPasswordToggle, IonItem, IonList, IonSpinner, IonTitle, IonToolbar } from '@ionic/angular';
 import { type AuthMethod, checkSignIn, checkSignUp } from '../../../shared/auth-errors';
 import { AuthService, type LastAuthError } from '../core/auth.service';
 import { ToastService } from '../core/toast.service';
@@ -11,7 +11,7 @@ type Mode = 'entrar' | 'criar' | 'recuperar';
 /** Entrar, criar conta e recuperar palavra-passe (o modo vem da rota). */
 @Component({
   selector: 'app-entrar',
-  imports: [FormsModule, RouterLink, IonHeader, IonToolbar, IonTitle, IonContent, IonList, IonItem, IonInput, IonButton, IonIcon, IonSpinner],
+  imports: [FormsModule, RouterLink, IonHeader, IonToolbar, IonTitle, IonContent, IonList, IonItem, IonInput, IonInputPasswordToggle, IonButton, IonIcon, IonSpinner],
   template: `
     <ion-header>
       <ion-toolbar>
@@ -41,7 +41,10 @@ type Mode = 'entrar' | 'criar' | 'recuperar';
             @if (mode() !== 'recuperar') {
               <ion-item>
                 <ion-input label="Palavra-passe" labelPlacement="stacked" name="password" type="password"
-                  [autocomplete]="mode() === 'criar' ? 'new-password' : 'current-password'" [(ngModel)]="password" />
+                  [autocomplete]="mode() === 'criar' ? 'new-password' : 'current-password'" [(ngModel)]="password"
+                  [helperText]="mode() === 'criar' ? 'Pelo menos 10 caracteres. Uma frase curta serve bem.' : ''">
+                  <ion-input-password-toggle slot="end" showLabel="Mostrar a palavra-passe" hideLabel="Esconder a palavra-passe" />
+                </ion-input>
               </ion-item>
             }
           </ion-list>
@@ -160,8 +163,11 @@ export class EntrarPage {
       if (m === 'entrar') await this.auth.signIn(this.email, this.password);
       else if (m === 'criar') await this.auth.signUp(this.name, this.email, this.password);
       else {
-        await this.auth.resetPassword(this.email);
-        // não diz se o email existe ou não
+        // não diz se o email existe ou não: a mesma mensagem para "enviado" e "não existe"
+        await this.auth.resetPassword(this.email).catch((e: unknown) => {
+          const code = String((e as { code?: unknown })?.code ?? '');
+          if (code === 'auth/network-request-failed' || code === 'auth/too-many-requests' || code === 'auth/invalid-email') throw e;
+        });
         this.info.set('Se existir uma conta com este email, vais receber o link em poucos minutos. Vê também o spam.');
         return;
       }

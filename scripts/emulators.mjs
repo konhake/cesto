@@ -1,5 +1,5 @@
 // Corre um comando com os emuladores do Firebase (Auth + Firestore), sem projeto real (demo-cesto).
-// Usa o Java do Android Studio se não houver JAVA_HOME. Uso: node scripts/emulators.mjs "<comando>"
+// Usa o Java do Android Studio (pasta jbr) se não houver JAVA_HOME. Uso: node scripts/emulators.mjs "<comando>"
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -13,7 +13,10 @@ if (!env.JAVA_HOME) {
     }
   }
 }
-if (env.JAVA_HOME) env.PATH = `${join(env.JAVA_HOME, 'bin')}${process.platform === 'win32' ? ';' : ':'}${env.PATH}`;
+// No Windows a variável chama-se "Path" (e a cópia de process.env perde a indiferença a maiúsculas):
+// acrescenta o Java à que existe, em vez de criar uma segunda "PATH" vazia.
+const pathKey = Object.keys(env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH';
+if (env.JAVA_HOME) env[pathKey] = `${join(env.JAVA_HOME, 'bin')}${process.platform === 'win32' ? ';' : ':'}${env[pathKey] ?? ''}`;
 
 const cmd = process.argv[2];
 if (!cmd) {

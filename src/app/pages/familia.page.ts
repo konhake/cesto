@@ -22,11 +22,13 @@ import { expiresLabel, inviteLink, normalizeInviteCode } from '../../../shared/i
 import { AuthService } from '../core/auth.service';
 import { FamilyService } from '../core/family.service';
 import { ListsService } from '../core/lists.service';
+import { ReauthService } from '../core/reauth.service';
 import { ToastService } from '../core/toast.service';
+import { VerifyEmailComponent } from '../ui/verify-email.component';
 
 @Component({
   selector: 'app-familia',
-  imports: [IonHeader, IonToolbar, IonTitle, IonButtons, IonBackButton, IonButton, IonContent, IonList, IonListHeader, IonItem, IonLabel, IonIcon, IonSpinner],
+  imports: [IonHeader, IonToolbar, IonTitle, IonButtons, IonBackButton, IonButton, IonContent, IonList, IonListHeader, IonItem, IonLabel, IonIcon, IonSpinner, VerifyEmailComponent],
   template: `
     <ion-header>
       <ion-toolbar>
@@ -129,9 +131,10 @@ import { ToastService } from '../core/toast.service';
             <h2>Partilha as listas com a família</h2>
             <p>Num plano familiar, todos veem e editam as mesmas listas, em tempo real. Podes sair quando quiseres.</p>
           </div>
+          <app-verificar-email />
           <div class="pad stack">
-            <ion-button expand="block" (click)="create()" [disabled]="busy()"><ion-icon slot="start" name="add-outline" />Criar plano familiar</ion-button>
-            <ion-button expand="block" fill="outline" (click)="haveCode()" [disabled]="busy()"><ion-icon slot="start" name="key-outline" />Tenho um código</ion-button>
+            <ion-button expand="block" (click)="create()" [disabled]="busy() || !auth.emailVerified()"><ion-icon slot="start" name="add-outline" />Criar plano familiar</ion-button>
+            <ion-button expand="block" fill="outline" (click)="haveCode()" [disabled]="busy() || !auth.emailVerified()"><ion-icon slot="start" name="key-outline" />Tenho um código</ion-button>
           </div>
         }
       </div>
@@ -158,6 +161,7 @@ export class FamiliaPage {
   private readonly alert = inject(AlertController);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly reauth = inject(ReauthService);
 
   protected readonly busy = signal(false);
   protected readonly justCreated = signal<InviteDoc | null>(null);
@@ -249,8 +253,8 @@ export class FamiliaPage {
   protected async haveCode(): Promise<void> {
     const a = await this.alert.create({
       header: 'Tenho um código',
-      message: 'Escreve o código de 6 letras e números que recebeste.',
-      inputs: [{ name: 'code', placeholder: 'ex.: K7PX3M', attributes: { maxlength: 60, autocapitalize: 'characters' } }],
+      message: 'Escreve o código de 8 letras e números que recebeste.',
+      inputs: [{ name: 'code', placeholder: 'ex.: K7PX3MQ2', attributes: { maxlength: 60, autocapitalize: 'characters' } }],
       buttons: [
         { text: 'Cancelar', role: 'cancel' },
         {
@@ -341,6 +345,8 @@ export class FamiliaPage {
   }
 
   private async doLeave(opts: { takeMine: boolean; takeShared: boolean }): Promise<void> {
+    // o dono desfaz ou passa o plano: confirma primeiro que é mesmo a pessoa
+    if (this.family.isOwner() && !(await this.reauth.confirm('romper o plano familiar'))) return;
     this.lastLeave.set(opts);
     this.leaveError.set(null);
     this.busy.set(true);

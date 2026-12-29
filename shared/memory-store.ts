@@ -59,9 +59,11 @@ export class MemoryStore implements CestoStore {
     const inv = m.inviteCode ? this.invites.get(m.inviteCode) : null;
     const f = this.families.get(familyId);
     if (!f || !inv || inv.familyId !== familyId || inv.revoked || inv.expiresAt <= this.now() || m.uid !== this.actor()) throw denied();
+    if ((inv.uses ?? 0) >= (inv.maxUses ?? 5)) throw denied();
     if (this.isMember(familyId, m.uid) || f.memberCount + 1 > f.maxMembers) throw denied();
     this.members.get(familyId)!.set(m.uid, { ...m });
     f.memberCount++;
+    inv.uses = (inv.uses ?? 0) + 1;
   }
 
   async leaveFamily(familyId: string, uid: string, newOwnerUid?: string) {

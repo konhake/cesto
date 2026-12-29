@@ -23,3 +23,21 @@ firestore-debug.log
 ui-debug.log
 /dist-e2e
 /dist-e2e-local
+
+# Segredos e chaves (nunca no repositório)
+.env*
+!.env.example
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+keystore.properties
+google-services.json
+GoogleService-Info.plist
+*service-account*.json
+*-firebase-adminsdk-*.json
+local.properties
+# APKs gerados localmente
+*.apk
+*.aab

@@ -3,19 +3,26 @@ import { Capacitor } from '@capacitor/core';
 import {
   createUserWithEmailAndPassword,
   deleteUser,
+  EmailAuthProvider,
   GoogleAuthProvider,
   onAuthStateChanged,
+  reauthenticateWithCredential,
+  reauthenticateWithPopup,
+  reload,
+  sendEmailVerification,
   sendPasswordResetEmail,
   signInWithCredential,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
+  updatePassword,
   updateProfile,
   type User,
 } from 'firebase/auth';
 import { deleteDoc, doc, getDoc, onSnapshot, serverTimestamp, setDoc, updateDoc, type Unsubscribe } from 'firebase/firestore';
 import { type AuthErrorInfo, type AuthMethod, describeAuthError, technicalReport } from '../../../shared/auth-errors';
-import { accountsEnabled, firebaseAuth, firestore } from './firebase';
+import { redact } from '../../../shared/security';
+import { accountsEnabled, closeFirestore, firebaseAuth, firestore } from './firebase';
 
 /** Último erro de entrada, guardado no dispositivo para "Detalhes técnicos" / Diagnóstico. */
 export interface LastAuthError extends AuthErrorInfo {
@@ -29,7 +36,9 @@ const LAST_ERROR_KEY = 'cesto.ultimo-erro-login';
 
 function readLastError(): LastAuthError | null {
   try {
-    return JSON.parse(localStorage.getItem(LAST_ERROR_KEY) ?? 'null') as LastAuthError | null;
+    const e = JSON.parse(localStorage.getItem(LAST_ERROR_KEY) ?? 'null') as LastAuthError | null;
+    // erros guardados por versões antigas: passam pelo mesmo filtro
+    return e ? { ...e, detail: redact(String(e.detail ?? '')), report: redact(String(e.report ?? '')) } : null;
   } catch {
     return null;
   }
@@ -57,6 +66,16 @@ export class AuthService {
   readonly signedIn = computed(() => !!this.user());
   readonly uid = computed(() => this.user()?.uid ?? null);
   readonly displayName = computed(() => this.profile()?.displayName || this.user()?.displayName || this.user()?.email?.split('@')[0] || '');
+  /** Sobe quando o objeto User muda por dentro (ex.: depois de confirmar o email). */
+  private readonly userTick = signal(0);
+  /** Entrou com Google (o email conta como confirmado). */
+  readonly isGoogle = computed(() => !!this.user()?.providerData.some((p) => p.providerId === 'google.com'));
+  /** Email confirmado: preciso para criar ou entrar num plano familiar (as regras também o exigem). */
+  readonly emailVerified = computed(() => {
+    this.userTick();
+    const u = this.user();
+    return !!u && (u.emailVerified || this.isGoogle());
+  });
 
   private profileSub: Unsubscribe | null = null;
   private readyWaiters: (() => void)[] = [];
@@ -116,6 +135,52 @@ export class AuthService {
     const c = await createUserWithEmailAndPassword(firebaseAuth(), email.trim(), password);
     await updateProfile(c.user, { displayName: name.trim() });
     await this.ensureProfile(c.user, name.trim());
+    // o email de confirmação segue logo; se falhar, há "Enviar outra vez" em Conta
+    await sendEmailVerification(c.user).catch(() => undefined);
+  }
+
+  /** Volta a enviar o email de confirmação. */
+  async sendVerification(): Promise<void> {
+    const u = this.user();
+    if (u) await sendEmailVerification(u);
+  }
+
+  /** Depois de carregar no link do email: atualiza o estado e o token (as regras leem email_verified do token). */
+  async refreshVerification(): Promise<boolean> {
+    const u = this.user();
+    if (!u) return false;
+    await reload(u);
+    await u.getIdToken(true);
+    this.userTick.update((n) => n + 1);
+    return this.emailVerified();
+  }
+
+  /** Confirma outra vez quem é, com a palavra-passe (contas por email). */
+  async reauthWithPassword(password: string): Promise<void> {
+    const u = this.user();
+    if (!u?.email) throw Object.assign(new Error('sem sessão'), { code: 'auth/requires-recent-login' });
+    await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, password));
+  }
+
+  /** Confirma outra vez quem é, com o Google (popup na web, plugin nativo no Android; nunca redirect). */
+  async reauthWithGoogle(): Promise<void> {
+    const u = this.user();
+    if (!u) throw Object.assign(new Error('sem sessão'), { code: 'auth/requires-recent-login' });
+    if (Capacitor.isNativePlatform()) {
+      const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
+      const r = await FirebaseAuthentication.signInWithGoogle({ skipNativeAuth: true });
+      const idToken = r.credential?.idToken;
+      if (!idToken) throw Object.assign(new Error('cancelado'), { code: 'cancelled' });
+      await reauthenticateWithCredential(u, GoogleAuthProvider.credential(idToken));
+    } else {
+      await reauthenticateWithPopup(u, new GoogleAuthProvider());
+    }
+  }
+
+  /** Muda a palavra-passe (pede reautenticação antes, por quem chama). */
+  async changePassword(newPassword: string): Promise<void> {
+    const u = this.user();
+    if (u) await updatePassword(u, newPassword);
   }
 
   /**
@@ -127,8 +192,9 @@ export class AuthService {
     const info = describeAuthError(e, { method, native });
     const where = native ? 'android' : 'web';
     const at = new Date();
-    console.warn(`[Cesto] erro ao entrar (${method}, ${where}): code=${info.code || '(sem código)'} message=${info.detail}`, e);
-    const last: LastAuthError = { ...info, method, where, at: at.toISOString(), report: technicalReport(info, `${where} · ${method}`, at) };
+    const detail = redact(info.detail);
+    console.warn(`[Cesto] erro ao entrar (${method}, ${where}): code=${info.code || '(sem código)'} message=${detail}`);
+    const last: LastAuthError = { ...info, detail, method, where, at: at.toISOString(), report: technicalReport(info, `${where} · ${method}`, at) };
     // cancelar não apaga o último erro "a sério"
     if (info.message !== null) {
       this.lastError.set(last);
@@ -170,25 +236,38 @@ export class AuthService {
     await updateProfile(u, { displayName: n });
   }
 
+  /**
+   * Terminar sessão: sai do Firebase (e do Google nativo), fecha os listeners do Firestore,
+   * apaga a cópia local das listas da conta e o que ficou guardado desta conta no dispositivo
+   * (lista ativa, último erro do Diagnóstico). As listas "só neste dispositivo" e as preferências ficam.
+   */
   async signOut(): Promise<void> {
+    const uid = this.uid();
     if (Capacitor.isNativePlatform()) {
       const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
       await FirebaseAuthentication.signOut().catch(() => undefined);
     }
+    this.profileSub?.();
+    this.profileSub = null;
     await signOut(firebaseAuth());
+    await closeFirestore();
+    this.clearAccountData(uid);
   }
 
-  /** O Firebase só deixa apagar a conta nos minutos seguintes a entrar. */
-  recentlySignedIn(): boolean {
-    const t = Date.parse(this.user()?.metadata.lastSignInTime ?? '');
-    return isFinite(t) && Date.now() - t < 4 * 60_000;
+  /** Apaga do dispositivo o que é desta conta. */
+  private clearAccountData(uid: string | null): void {
+    this.clearLastError();
+    if (!uid) return;
+    for (const k of Object.keys(localStorage)) if (k.endsWith(`.${uid}`)) localStorage.removeItem(k);
   }
 
-  /** Apaga o perfil e a conta (as listas são apagadas antes, por quem chama). */
+  /** Apaga o perfil e a conta (as listas, convites e a família são tratados antes, por quem chama). */
   async deleteProfileAndUser(): Promise<void> {
     const u = this.user();
     if (!u) return;
     await deleteDoc(doc(firestore(), 'users', u.uid));
     await deleteUser(u);
+    await closeFirestore();
+    this.clearAccountData(u.uid);
   }
 }

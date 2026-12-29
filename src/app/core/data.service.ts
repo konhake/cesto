@@ -1,3 +1,4 @@
+import { safeUrl } from '../../../shared/security';
 import { Injectable, computed, signal } from '@angular/core';
 import type { DataIndex, Offer, StoreIndexEntry } from '../../../shared/offer';
 import { REMOTE_DATA_URL, fetchSnapshot, isNativeApp, readSnapshot, saveSnapshot, type Snapshot } from './data-source';
@@ -36,7 +37,7 @@ export class DataService {
     try {
       const snap = isNativeApp() ? await this.loadNative(cache) : await fetchSnapshot('data/', cache, 'online');
       this.index.set(snap.index);
-      this.offersByStore.set(snap.offers);
+      this.offersByStore.set(cleanOffers(snap.offers));
       this.failedStores.set(snap.failed);
       this.source.set(snap.source);
       this.state.set('ready');
@@ -69,4 +70,16 @@ export class DataService {
     if (REMOTE_DATA_URL) this.error.set('Sem ligação: a mostrar os últimos dados guardados no telemóvel.');
     return newest;
   }
+}
+
+/** Imagens e links das ofertas: só https (o resto é ignorado em vez de chegar a um <img> ou <a>). */
+function cleanOffers(byStore: Record<string, Offer[]>): Record<string, Offer[]> {
+  const out: Record<string, Offer[]> = {};
+  for (const [k, list] of Object.entries(byStore)) {
+    out[k] = list.map((o) => {
+      const img = o.imageUrl ? safeUrl(o.imageUrl) : null;
+      return img === (o.imageUrl ?? null) ? o : { ...o, imageUrl: img };
+    });
+  }
+  return out;
 }

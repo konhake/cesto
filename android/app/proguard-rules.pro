@@ -19,3 +19,15 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# ---- Cesto ----
+# Plugins do Capacitor (incluindo o plugin local de atualização): o R8 não pode mudar
+# o nome das classes nem dos métodos chamados a partir do JavaScript.
+-keep @com.getcapacitor.annotation.CapacitorPlugin public class * {
+    @com.getcapacitor.annotation.PermissionCallback <methods>;
+    @com.getcapacitor.annotation.ActivityCallback <methods>;
+    @com.getcapacitor.PluginMethod public <methods>;
+}
+-keep public class * extends com.getcapacitor.Plugin { *; }
+# Sem nomes de ficheiros originais nos stack traces
+-renamesourcefileattribute SourceFile

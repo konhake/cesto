@@ -32,10 +32,11 @@ function world() {
 }
 
 describe('códigos de convite', () => {
-  it('6 caracteres, sem O/0/I/1, válidos para as regras', () => {
+  it('8 caracteres, sem O/0/I/1, válidos para as regras', () => {
     for (let i = 0; i < 200; i++) {
       const c = generateInviteCode();
-      expect(c).toHaveLength(6);
+      expect(c).toHaveLength(8);
+      expect(c).toMatch(/^[A-HJ-NP-Z2-9]{8}$/); // o mesmo padrão de firestore.rules
       expect(isValidInviteCode(c)).toBe(true);
       expect(c).not.toMatch(/[O0I1]/);
     }
@@ -46,6 +47,10 @@ describe('códigos de convite', () => {
     expect(normalizeInviteCode('https://exemplo.test/cesto/#/convite/abc234')).toBe('ABC234');
     expect(isValidInviteCode('ABC23')).toBe(false);
     expect(isValidInviteCode('ABO234')).toBe(false);
+    expect(isValidInviteCode('ABC234XY')).toBe(true);
+    expect(isValidInviteCode('ABC234X')).toBe(false);
+    expect(isValidInviteCode('ABC234XYZ')).toBe(false);
+    expect(isValidInviteCode('ABC234')).toBe(true); // antigos, até expirarem
     expect(inviteLink('https://exemplo.test/cesto/#/lista', 'ABC234')).toBe('https://exemplo.test/cesto/#/convite/ABC234');
   });
   it('expiração, revogação e já estar num plano', () => {
@@ -56,6 +61,8 @@ describe('códigos de convite', () => {
     expect(checkInvite(null, T0)).toMatchObject({ ok: false, reason: expect.stringContaining('não existe') });
     expect(checkInvite(inv, T0, { alreadyIn: 'fam_x' })).toMatchObject({ ok: false, reason: 'Já estás neste plano familiar.' });
     expect(checkInvite(inv, T0, { alreadyIn: 'fam_y' })).toMatchObject({ ok: false, reason: expect.stringContaining('noutro plano') });
+    expect(checkInvite({ ...inv, maxUses: 5, uses: 4 }, T0)).toEqual({ ok: true });
+    expect(checkInvite({ ...inv, maxUses: 5, uses: 5 }, T0)).toMatchObject({ ok: false, reason: expect.stringContaining('número máximo') });
   });
   it('id de família com o formato das regras', () => {
     expect(newFamilyId()).toMatch(/^fam_[A-Za-z0-9]{20}$/);
@@ -98,13 +105,30 @@ describe('plano familiar (repositório em memória)', () => {
     await expect(createInvite(store, ANA, { ...fam, memberCount: 6 }, T0)).rejects.toThrow('máximo');
   });
 
+  it('convite novo: 5 usos; ao 6.º é recusado', async () => {
+    const { store, as } = world();
+    as(ANA);
+    const fam = await createFamily(store, ANA, 'Casa', T0, null);
+    store.families.get(fam.id)!.maxMembers = 10;
+    const inv = await createInvite(store, ANA, store.families.get(fam.id)!, T0, () => 'ABC234XY');
+    expect(inv).toMatchObject({ maxUses: 5, uses: 0 });
+    for (let i = 0; i < 5; i++) {
+      const u = { uid: `uidTeste${i}`, displayName: `P${i}` };
+      as(u);
+      await joinFamily(store, u, await previewInvite(store, 'ABC234XY', T0, null), T0);
+    }
+    as({ uid: 'uidTeste9' });
+    await expect(previewInvite(store, 'ABC234XY', T0, null)).rejects.toThrow('número máximo');
+    await expect(joinFamily(store, { uid: 'uidTeste9', displayName: 'P9' }, { ...inv, uses: 0 }, T0)).rejects.toThrow(FamilyError);
+  });
+
   it('juntar: código inválido, expirado, revogado, já noutro plano, plano cheio', async () => {
     const { store, as } = world();
     as(ANA);
     const fam = await createFamily(store, ANA, 'Casa', T0, null);
     await createInvite(store, ANA, fam, T0, () => 'ABC234');
     as(RUI);
-    await expect(previewInvite(store, 'ABO23', T0, null)).rejects.toThrow('6 letras');
+    await expect(previewInvite(store, 'ABO23', T0, null)).rejects.toThrow('8 letras');
     await expect(previewInvite(store, 'ZZZ999', T0, null)).rejects.toThrow('não existe');
     await expect(previewInvite(store, 'ABC234', T0 + 25 * 3600_000, null)).rejects.toThrow('expirou');
     await expect(previewInvite(store, 'ABC234', T0, 'fam_outro')).rejects.toThrow('noutro plano');
@@ -231,7 +255,8 @@ describe('mensagens de erro da conta', () => {
     expect(checkSignIn('ana@', 'x')).toBe('Este email não parece válido.');
     expect(checkSignIn('ana@example.com', '')).toBe('Escreve a palavra-passe.');
     expect(checkSignUp('', 'ana@example.com', '123456')).toBe('Escreve o teu nome.');
-    expect(checkSignUp('Ana', 'ana@example.com', '123')).toContain('6 caracteres');
-    expect(checkSignUp('Ana', 'ana@example.com', '123456')).toBeNull();
+    expect(checkSignUp('Ana', 'ana@example.com', '123')).toContain('10 caracteres');
+    expect(checkSignUp('Ana', 'ana@example.com', '1234567890')).toContain('fácil de adivinhar');
+    expect(checkSignUp('Ana', 'ana@example.com', 'figos e uvas no verão')).toBeNull();
   });
 });

@@ -2,15 +2,18 @@ import { Component, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AlertController, IonButton, IonIcon, IonItem, IonLabel, IonList, IonListHeader } from '@ionic/angular';
 import { authMessage } from '../../../shared/auth-errors';
+import { passwordProblem } from '../../../shared/security';
 import { AuthService } from '../core/auth.service';
 import { FamilyService } from '../core/family.service';
 import { ListsService, readLocalLists } from '../core/lists.service';
+import { ReauthService } from '../core/reauth.service';
 import { ToastService } from '../core/toast.service';
+import { VerifyEmailComponent } from './verify-email.component';
 
 /** Topo da página Conta: quem está ligado, plano familiar, sair e apagar conta. */
 @Component({
   selector: 'app-conta-resumo',
-  imports: [RouterLink, IonList, IonListHeader, IonItem, IonLabel, IonButton, IonIcon],
+  imports: [RouterLink, IonList, IonListHeader, IonItem, IonLabel, IonButton, IonIcon, VerifyEmailComponent],
   template: `
     @if (part() === 'fim') {
       @if (auth.enabled && auth.signedIn()) {
@@ -35,9 +38,18 @@ import { ToastService } from '../core/toast.service';
           <ion-label class="ion-text-wrap">
             <div class="strong">{{ auth.displayName() }}</div>
             <div class="small muted">{{ auth.user()?.email }}</div>
+            <div class="small" [class.ok]="auth.emailVerified()" [class.warn]="!auth.emailVerified()">
+              {{ auth.isGoogle() ? 'Google · email confirmado' : auth.emailVerified() ? 'Email confirmado' : 'Email por confirmar' }}
+            </div>
           </ion-label>
           <ion-button slot="end" fill="clear" (click)="rename()" aria-label="Alterar o nome"><ion-icon slot="icon-only" name="create-outline" /></ion-button>
         </ion-item>
+        @if (!auth.isGoogle()) {
+          <ion-item button detail="false" (click)="changePassword()" [disabled]="busy()">
+            <ion-icon slot="start" name="key-outline" aria-hidden="true" />
+            <ion-label>Mudar a palavra-passe</ion-label>
+          </ion-item>
+        }
         <ion-item button detail="true" routerLink="/conta/familia">
           <ion-icon slot="start" name="people-outline" aria-hidden="true" />
           <ion-label class="ion-text-wrap">
@@ -61,12 +73,15 @@ import { ToastService } from '../core/toast.service';
           </ion-item>
         }
       </ion-list>
+      <app-verificar-email />
     }
     }
   `,
   styles: `
     .pad { padding: 0 16px; }
     .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
+    .ok { color: var(--cesto-good); }
+    .warn { color: var(--ion-color-warning-shade); }
   `,
 })
 export class ContaResumoComponent {
@@ -78,6 +93,7 @@ export class ContaResumoComponent {
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   private readonly lists = inject(ListsService);
+  private readonly reauth = inject(ReauthService);
   protected readonly busy = signal(false);
   /** Listas com itens guardadas neste dispositivo antes da conta. */
   protected readonly localLists = signal<string[]>((readLocalLists()?.lists ?? []).filter((l) => l.items.length > 0).map((l) => l.name));
@@ -150,26 +166,61 @@ export class ContaResumoComponent {
     await a.present();
   }
 
+  /**
+   * Apagar a conta, por esta ordem (cada passo pode repetir-se se algo falhar a meio):
+   * 1. confirmar quem é (o Firebase exige um login recente para apagar a conta);
+   * 2. apagar os convites que criei (enquanto ainda sou dono);
+   * 3. sair do plano: passa ao membro mais antigo ou, sozinho, o plano acaba;
+   * 4. apagar as listas pessoais; 5. apagar o perfil e a conta.
+   */
   private async reallyDelete(): Promise<void> {
     const uid = this.auth.uid();
     if (!uid) return;
-    // o Firebase só deixa apagar a conta pouco depois de entrar: confirma antes de apagar dados
-    if (!this.auth.recentlySignedIn()) {
-      await this.say('Por segurança, termina a sessão e volta a entrar antes de apagar a conta.', 'warning');
-      return;
-    }
+    if (!(await this.reauth.confirm('apagar a conta'))) return;
     this.busy.set(true);
     try {
-      if (this.family.family() || this.auth.profile()?.familyId) await this.family.leave({ takeMine: false, takeShared: false });
       const store = this.family.store();
+      for (const inv of await store.listMyInvites(uid).catch(() => [])) await store.deleteInvite(inv.code).catch(() => undefined);
+      if (this.family.family() || this.auth.profile()?.familyId) await this.family.leave({ takeMine: false, takeShared: false });
       for (const l of await store.getLists(uid)) await store.deleteList(uid, l.id);
       await this.auth.deleteProfileAndUser();
       await this.router.navigateByUrl('/ofertas');
       await this.say('Conta apagada.');
     } catch (e) {
-      await this.say(authMessage(e), 'danger');
+      await this.say(`Não foi possível acabar de apagar. ${authMessage(e)} Podes repetir: o que já foi apagado não volta a ser pedido.`, 'danger');
     } finally {
       this.busy.set(false);
+    }
+  }
+
+  protected async changePassword(): Promise<void> {
+    if (!(await this.reauth.confirm('mudar a palavra-passe'))) return;
+    for (;;) {
+      const a = await this.alert.create({
+        header: 'Palavra-passe nova',
+        message: 'Pelo menos 10 caracteres. Uma frase curta é fácil de lembrar e difícil de adivinhar.',
+        inputs: [{ name: 'pw', type: 'password', placeholder: 'Palavra-passe nova', attributes: { autocomplete: 'new-password' } }],
+        buttons: [
+          { text: 'Cancelar', role: 'cancel' },
+          { text: 'Guardar', role: 'confirm' },
+        ],
+      });
+      await a.present();
+      const r = await a.onDidDismiss<{ values: { pw: string } }>();
+      if (r.role !== 'confirm') return;
+      const pw = r.data?.values?.pw ?? '';
+      const problem = passwordProblem(pw, { email: this.auth.user()?.email ?? '', name: this.auth.displayName() });
+      if (problem) {
+        await this.say(problem, 'warning');
+        continue;
+      }
+      try {
+        await this.auth.changePassword(pw);
+        await this.say('Palavra-passe mudada.');
+      } catch (e) {
+        await this.say(authMessage(e), 'danger');
+      }
+      return;
     }
   }
 }

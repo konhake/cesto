@@ -1,3 +1,4 @@
+import { safeUrl } from '../../../shared/security';
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import {
   type BrandStat,
@@ -206,7 +207,8 @@ export class FuelService {
   private apply(s: Snapshot): void {
     this.index.set(s.index);
     this.stations.set(s.stations.stations.map(expandStation));
-    this.partnerships.set(s.partnerships?.partnerships ?? []);
+    // só entradas com link https: o ficheiro é editado à mão
+    this.partnerships.set((s.partnerships?.partnerships ?? []).filter((p) => !!safeUrl(p.sourceUrl)));
     this.today.set(new Date().toISOString().slice(0, 10));
     this.state.set('ready');
   }
