@@ -113,19 +113,25 @@ export class App {
     const w = window as Window & { cestoPronto?: () => void; cestoProgresso?: (p: number) => void; cestoArranqueExpirou?: boolean };
     // progresso real para o cesto do loading: app a correr, sessão resolvida, ofertas carregadas
     w.cestoProgresso?.(0.4);
+    let ready = false;
     effect(() => {
       const st = data.state();
       const dataDone = st === 'ready' || st === 'error';
       untracked(() => w.cestoProgresso?.(0.4 + (auth.ready() ? 0.2 : 0) + (dataDone ? 0.2 : 0)));
-      if (auth.ready() && dataDone) untracked(() => w.cestoPronto?.());
+      if (auth.ready() && dataDone && !ready) ((ready = true), untracked(() => w.cestoPronto?.()));
     });
-    // ao fim de 8 s o loading sai sozinho; se ainda faltar algo, aviso discreto
+    // O arranque nunca fica à espera da sessão (Auth/Firestore) nem dos folhetos (rede):
+    // 3 s depois de a app correr, o loading sai e o resto aparece quando chegar (skeletons + aviso discreto).
     const late = () => {
       if (!auth.ready() || data.state() === 'loading') say('Ainda a carregar os folhetos. Aparecem quando chegarem.', undefined, 4000);
       else if (data.state() === 'error') say('Não deu para carregar os folhetos. Mostramos o que houver.', 'warning', 4500);
     };
-    if (w.cestoArranqueExpirou) late();
-    else window.addEventListener('cesto-arranque-expirou', late, { once: true });
+    setTimeout(() => {
+      if (ready) return;
+      ready = true;
+      w.cestoPronto?.();
+      late();
+    }, 3000);
 
     // erros de gravação: nunca em silêncio
     effect(() => {

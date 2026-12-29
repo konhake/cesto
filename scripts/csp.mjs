@@ -1,6 +1,9 @@
 // Escreve a Content-Security-Policy no index.html já compilado (o GitHub Pages não deixa definir cabeçalhos).
-// Os <script> inline (tema antes de pintar, ecrã de loading, o do Angular para o CSS) entram por hash:
-// assim não é preciso 'unsafe-inline' nos scripts.
+// Os scripts do loading são ficheiros da própria origem (arranque-tema.js, arranque.js): entram por 'self'.
+// O único <script> inline que sobra (o do Angular para o CSS crítico) entra por hash: sem 'unsafe-inline'.
+// Fins de linha: o browser converte CRLF/CR em LF ANTES de calcular o hash (pré-processamento do HTML).
+// Um index.html com CRLF (git com core.autocrlf=true no Windows) dava hashes errados e a CSP bloqueava
+// os scripts: a app ficava presa no loading (APK 1.5.0). Por isso normalizamos para LF e gravamos assim.
 // Uso: node scripts/csp.mjs <pasta com index.html> [--emulators]
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -9,7 +12,7 @@ import { join } from 'node:path';
 const dir = process.argv[2] ?? 'dist/cesto/browser';
 const emulators = process.argv.includes('--emulators');
 const file = join(dir, 'index.html');
-let html = readFileSync(file, 'utf8');
+let html = readFileSync(file, 'utf8').replace(/\r\n?/g, '\n');
 
 // tira uma CSP antiga (para poder correr duas vezes)
 html = html.replace(/\s*<meta http-equiv="Content-Security-Policy"[^>]*>/g, '');
@@ -42,6 +45,14 @@ const meta = `<meta http-equiv="Content-Security-Policy" content="${policy}">`;
 if (!/<meta charset="utf-8"\s*\/?>/i.test(html)) throw new Error('index.html sem <meta charset="utf-8">');
 html = html.replace(/(<meta charset="utf-8"\s*\/?>)/i, `$1\n    ${meta}`);
 writeFileSync(file, html);
+
+// confirmação: os hashes do ficheiro gravado são exatamente os que estão na CSP
+const written = readFileSync(file, 'utf8');
+for (const m of written.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)) {
+  if (!m[1].trim()) continue;
+  const h = `'sha256-${createHash('sha256').update(m[1].replace(/\r\n?/g, '\n'), 'utf8').digest('base64')}'`;
+  if (!written.includes(h)) throw new Error(`CSP: script inline sem hash certo (${m[1].slice(0, 40)}…)`);
+}
 
 // o service worker confere o SHA-1 de cada ficheiro: atualiza o do index.html, senão não instala
 const ngsw = join(dir, 'ngsw.json');

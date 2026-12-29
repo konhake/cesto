@@ -14,16 +14,8 @@
     <link rel="icon" type="image/png" sizes="32x32" href="favicon.png" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/icon-192x192.png" />
-    <script>
-      // tema antes de pintar (o mesmo que a app vai usar): evita "flash" claro/escuro
-      (function () {
-        try {
-          var t = JSON.parse(localStorage.getItem('cesto.definicoes.v1') || '{}').theme;
-          var dark = t === 'escuro' || (t !== 'claro' && matchMedia('(prefers-color-scheme: dark)').matches);
-          if (dark) document.documentElement.classList.add('ion-palette-dark');
-        } catch (e) {}
-      })();
-    </script>
+    <!-- tema antes de pintar + registo dos primeiros erros (ficheiro da própria origem: a CSP aceita-o sem hashes) -->
+    <script src="arranque-tema.js"></script>
     <style>
       /* Ecrã de loading: um cesto que enche com o progresso real. Só transform e opacity (nada de efeitos de GPU pesados).
          Camadas: fundo do cesto (asa + parede de trás), itens, frente do cesto (corpo + bordo). */
@@ -73,6 +65,24 @@
       @keyframes arr-abana-a { 0% { transform: none; } 35% { transform: rotate(-2.5deg) translateY(2px); } 70% { transform: rotate(1.5deg); } 100% { transform: none; } }
       @keyframes arr-abana-b { 0% { transform: none; } 35% { transform: rotate(2.5deg) translateY(2px); } 70% { transform: rotate(-1.5deg); } 100% { transform: none; } }
       @keyframes arr-aparece { from { opacity: 0; } to { opacity: 1; } }
+      /* falha ao abrir (arranque.js): o cesto fica, o texto dá lugar a uma caixa com ações */
+      .arranque.falhou .textos { display: none; }
+      .arranque.falhou { align-items: flex-start; overflow-y: auto; }
+      .arranque.falhou .cena { margin-top: 12vh; flex: none; }
+      .arranque .falha { position: absolute; left: 0; right: 0; top: calc(12vh + 170px); margin: 0 auto; padding: 0 20px 24px; max-width: 420px; text-align: center; }
+      .arranque .falha h1 { margin: 0 0 8px; font-size: 1.25rem; }
+      .arranque .falha p { margin: 0 0 16px; color: #4f5954; line-height: 1.4; }
+      html.ion-palette-dark .arranque .falha p { color: #b3beb8; }
+      .arranque .falha button { display: block; width: 100%; min-height: 48px; margin: 0 0 10px; border-radius: 14px; font: inherit; font-weight: 600; cursor: pointer;
+        border: 1px solid #2f6f57; background: transparent; color: #2f6f57; }
+      .arranque .falha button.principal { background: #2f6f57; color: #fff; }
+      .arranque .falha button.terciario { border-color: transparent; min-height: 44px; }
+      html.ion-palette-dark .arranque .falha button { border-color: #7cc4a5; color: #7cc4a5; }
+      html.ion-palette-dark .arranque .falha button.principal { background: #7cc4a5; color: #0e1311; }
+      html.ion-palette-dark .arranque .falha button.terciario { border-color: transparent; }
+      .arranque .falha pre { margin: 6px 0 4px; padding: 10px 12px; border-radius: 10px; text-align: left; white-space: pre-wrap; word-break: break-word;
+        font: 0.78rem/1.4 ui-monospace, Consolas, monospace; background: rgba(0, 0, 0, 0.06); max-height: 30vh; overflow: auto; }
+      html.ion-palette-dark .arranque .falha pre { background: rgba(255, 255, 255, 0.08); }
       /* menos movimento: o cesto já cheio, só aparece e desaparece */
       @media (prefers-reduced-motion: reduce) {
         .arranque .it, .arranque .it.caiu { opacity: 1; animation: none; }
@@ -105,74 +115,7 @@
       </div>
     </div>
     <app-root></app-root>
-    <script>
-      // O cesto enche com o progresso real: a app chama cestoProgresso(0..1) e, no fim, cestoPronto().
-      // Cada passo deixa cair um item (um de cada vez); o último "respira" enquanto se espera.
-      // Sai com tudo dentro, no mínimo 900 ms depois de abrir; no máximo 8 s.
-      (function () {
-        var el = document.getElementById('arranque');
-        var cena = el.querySelector('.cena');
-        var its = el.querySelectorAll('.it');
-        var frase = el.querySelector('.frase');
-        var frases = ['A preparar as ofertas…', 'A comparar preços…', 'Quase pronto'];
-        var calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
-        var N = its.length, t0 = Date.now(), caidos = 0, alvo = 0, ultimo = 0, pronto = false, saiu = false, lado = 0, f = 0;
-        var rodar = setInterval(function () {
-          if (f >= frases.length - 1) return clearInterval(rodar);
-          frase.style.opacity = '0';
-          setTimeout(function () { f++; frase.textContent = frases[f]; frase.style.opacity = '1'; }, 300);
-        }, 1500);
-        function esconderNativo() {
-          try { var p = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SplashScreen; if (p) p.hide({ fadeOutDuration: 200 }); } catch (e) {}
-        }
-        // o loading já está pintado (cesto vazio, igual ao splash nativo): o splash pode sair sem "flash"
-        requestAnimationFrame(function () { requestAnimationFrame(esconderNativo); });
-        function cair() {
-          if (caidos > 0) its[caidos - 1].classList.remove('respira');
-          var it = its[caidos++];
-          it.classList.add('caiu');
-          ultimo = Date.now();
-          if (calmo) return;
-          setTimeout(function () {
-            cena.classList.remove('abana-a', 'abana-b');
-            cena.classList.add((lado = 1 - lado) ? 'abana-a' : 'abana-b');
-          }, 320);
-          setTimeout(function () { if (!saiu && it === its[caidos - 1] && !pronto) it.classList.add('respira'); }, 560);
-        }
-        function sair() {
-          saiu = true;
-          clearInterval(rodar);
-          el.setAttribute('aria-busy', 'false');
-          el.classList.add('sair');
-          setTimeout(function () { el.remove(); }, 400);
-        }
-        function passo() {
-          if (saiu) return;
-          var agora = Date.now();
-          if (caidos < alvo && agora - ultimo >= (calmo ? 0 : pronto ? 110 : 180)) cair();
-          if (pronto && caidos === N && agora - ultimo >= (calmo ? 0 : 560) && agora - t0 >= 900) return sair();
-          setTimeout(passo, 30);
-        }
-        window.cestoProgresso = function (p) {
-          var n = Math.min(N, Math.ceil(p * N - 1e-6));
-          if (n > alvo) alvo = n;
-        };
-        window.cestoPronto = function () {
-          if (pronto) return;
-          pronto = true;
-          alvo = N;
-          its.forEach(function (it) { it.classList.remove('respira'); });
-        };
-        window.cestoProgresso(0.2);
-        passo();
-        setTimeout(function () {
-          if (saiu) return;
-          window.cestoArranqueExpirou = true;
-          window.dispatchEvent(new Event('cesto-arranque-expirou'));
-          window.cestoPronto();
-          sair();
-        }, 8000);
-      })();
-    </script>
+    <!-- loading + failsafe aos 8 s (independente do Angular) -->
+    <script src="arranque.js"></script>
   </body>
 </html>

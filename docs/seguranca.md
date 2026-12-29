@@ -101,7 +101,13 @@ Não há `innerHTML`, `outerHTML`, `insertAdjacentHTML` nem `bypassSecurityTrust
 Não há scripts de CDN: tudo vem no bundle. A única exceção é o login Google na web, que carrega `https://apis.google.com` (o SDK do Firebase). Esse script muda sem aviso, por isso não pode levar SRI: fica permitido por domínio na CSP.
 
 ### 4.3 CSP
-`default-src 'self'`; `script-src 'self'` + hashes + `https://apis.google.com`; `style-src 'self' 'unsafe-inline'` (o Ionic e o Angular injetam estilos); `img-src 'self' data: blob: https:`; `connect-src` só Firebase, GitHub API e o próprio site; `frame-src` só `*.firebaseapp.com` e Google; `object-src 'none'`; `base-uri 'self'`; `form-action 'self'`. O teste `e2e:seguranca` confirma zero violações.
+Os scripts do arranque são ficheiros da própria origem (`public/arranque-tema.js`, `public/arranque.js`) e entram por `'self'`. O único script inline que sobra é o do Angular para o CSS crítico, que entra por hash. O `scripts/csp.mjs` converte CRLF em LF antes de calcular os hashes, tal como o browser, e grava o ficheiro assim. Confirma também que cada hash bate certo.
+
+**Incidente do APK 1.5.0:** a app ficava presa no loading. O `index.html` foi compilado com CRLF, porque o git do Windows tem `core.autocrlf=true`. Os hashes não batiam, a CSP bloqueava os scripts do loading (incluindo o timeout de 8 s) e o ecrã nunca saía. A correção tem três partes: scripts em ficheiros, normalização no `csp.mjs` e `.gitattributes` com `*.html eol=lf`. O teste `e2e/arranque.mjs` (cenário CRLF) falha com o `csp.mjs` antigo.
+
+`style-src 'unsafe-inline'` continua necessário porque o Ionic e o Angular criam `<style>` e atributos `style` em tempo de execução (animações, componentes com shadow DOM). Sem isto a app aparece sem estilos.
+
+Política: `default-src 'self'`; `script-src 'self'` + hash + `https://apis.google.com`; `style-src 'self' 'unsafe-inline'` (o Ionic e o Angular injetam estilos); `img-src 'self' data: blob: https:`; `connect-src` só Firebase, GitHub API e o próprio site; `frame-src` só `*.firebaseapp.com` e Google; `object-src 'none'`; `base-uri 'self'`; `form-action 'self'`. O teste `e2e:seguranca` confirma zero violações.
 
 ### 4.4 Service worker
 O `ngsw-config.json` só guarda em cache a app, `data/**` e as imagens dos produtos (tudo público). Pedidos ao Firestore e à autenticação nunca passam pela cache.
@@ -122,6 +128,31 @@ Só é pedida quando se toca em "Perto de mim". Fica em memória, arredondada, e
 $env:JAVA_HOME = "D:\Android Studio\jbr"
 npm run test:rules
 ```
+
+### 4.9 Arranque à prova de falhas
+- O loading (`arranque.js`) não depende do Angular. Se o Angular arrancar, sai no máximo 3 s depois, mesmo sem sessão, Firestore, GitHub ou folhetos: o resto aparece quando chegar.
+- Se aos 8 s a app não tiver arrancado (ou se o `main.ts` avisar que falhou), mostra "Algo correu mal ao abrir a app" com três botões:
+  - **Tentar outra vez**;
+  - **Limpar dados locais e tentar**: apaga o service worker, as caches e as chaves de cache. Mantém as listas, as definições e a sessão;
+  - **Copiar o erro**.
+- Os erros são guardados desde o primeiro instante (`arranque-tema.js`), já mascarados: sem emails, tokens nem coordenadas.
+- O splash nativo sai sempre ao fim de 4 s (`launchAutoHide`), mesmo que o JS falhe.
+
+### 4.10 Ver a consola do telemóvel (Windows)
+1. No telemóvel: Definições › Acerca do telefone › Informações de software › toca 7 vezes em "Número de compilação". Depois, em Opções de programador, liga a **Depuração USB**. Liga o cabo e aceita "Permitir depuração USB".
+2. Gera um APK de diagnóstico, igual ao de release mas com a consola ligada, e instala-o por cima (os dados ficam):
+   ```powershell
+   $env:CESTO_WEBVIEW_DEBUG = '1'; $env:CESTO_DATA_URL = 'https://konhake.github.io/cesto/data/'; npm run android:apk
+   & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r dist\cesto.apk
+   Remove-Item Env:CESTO_WEBVIEW_DEBUG
+   ```
+3. Abre a app. No Chrome do PC vai a `chrome://inspect/#devices`: aparece "Cesto". Carrega em **inspect** e vê a Consola (violações de CSP: "Refused to execute…").
+4. Erros nativos (Java):
+   ```powershell
+   & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" logcat -c
+   & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" logcat | Select-String -Pattern 'chromium|Capacitor|Console|AndroidRuntime|FATAL'
+   ```
+5. Depois volta a gerar o APK normal (sem `CESTO_WEBVIEW_DEBUG`). Nunca publiques o APK de diagnóstico.
 
 ---
 

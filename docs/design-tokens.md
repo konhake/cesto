@@ -80,7 +80,7 @@ Todos os selects usam a classe `cesto-select` (em `src/styles.scss`) com `toggle
 
 ## Loading e esperas
 
-- Arranque (`src/index.html`): cesto que enche. A app chama `window.cestoProgresso(0..1)` e, no fim, `window.cestoPronto()`. Cai um item por cada passo (180 ms entre eles; 110 ms no fim). Fica visível pelo menos 900 ms e sai aos 8 s no máximo.
+- Arranque (`src/index.html` + `public/arranque.js`; o tema e o registo de erros estão em `public/arranque-tema.js`): cesto que enche. A app chama `window.cestoProgresso(0..1)` e, no fim, `window.cestoPronto()`. Cai um item por cada passo (180 ms entre eles; 110 ms no fim). Fica visível pelo menos 900 ms. Depois de o Angular arrancar, espera no máximo 3 s. Se aos 8 s o Angular não tiver arrancado, mostra o ecrã de falha.
 - Splash nativo: o cesto vazio, à mesma escala. `res/drawable/cesto_splash_icon.xml` para Android 12+; os `splash.png` gera-os `node scripts/splash.mjs`. As cores estão em `values*/cesto_splash.xml`.
 - Esperas curtas em botões: `<app-mini-cesto slot="start" />` (usa `currentColor`).
 - Listas a carregar: skeletons (`.skeleton`, `.sk-*`).

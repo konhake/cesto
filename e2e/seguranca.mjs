@@ -135,6 +135,26 @@ const v = await violations();
 check(v.length === 0, `CSP sem violações${v.length ? `: ${v.slice(0, 5).join(' | ')}` : ''}`);
 check(errors.length === 0, `sem erros JavaScript${errors.length ? `: ${errors.slice(0, 3).join(' | ')}` : ''}`);
 
+// 7) GitHub, Firebase (Auth/Firestore) e dados em baixo: a app abre na mesma, sem ecrã de falha nem violações
+{
+  const c2 = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'pt-PT', serviceWorkers: 'block' });
+  await c2.addInitScript(() => localStorage.setItem('cesto.bem-vindo', '1'));
+  const p2 = await c2.newPage();
+  const csp2 = [];
+  p2.on('console', (m) => /Content Security Policy|Refused to/i.test(m.text()) && csp2.push(m.text().slice(0, 120)));
+  await p2.route(/api\.github\.com|googleapis\.com|firebaseio\.com|firebaseapp\.com|apis\.google\.com/, (r) => r.abort('connectionrefused'));
+  await p2.route(/\/data\//, (r) => r.fulfill({ status: 503, body: '' }));
+  const t0 = Date.now();
+  await p2.goto('http://localhost:4341/#/ofertas');
+  await p2.waitForSelector('#arranque', { state: 'detached', timeout: 10000 });
+  const dt = Date.now() - t0;
+  check(dt < 5000, `GitHub, Firebase e dados em baixo: a app abre em ${dt} ms (< 5 s)`);
+  check((await p2.locator('#arranque .falha').count()) === 0 && (await p2.locator('app-ofertas').count()) === 1, 'sem ecrã de falha; as Ofertas aparecem (com aviso)');
+  check(csp2.length === 0, `sem violações de CSP com a rede em baixo ${csp2.join(' | ')}`);
+  await p2.screenshot({ path: join(import.meta.dirname, 'screenshots', 'seguranca-rede-em-baixo.png') });
+  await c2.close();
+}
+
 await browser.close();
 server.close();
 console.log(results.join('\n'));

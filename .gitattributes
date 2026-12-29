@@ -1,0 +1,3 @@
+# Ficheiros servidos tal como estão: sempre LF (os hashes da CSP dependem dos bytes)
+*.html text eol=lf
+public/*.js text eol=lf
