@@ -53,7 +53,7 @@ const probe = () => {
       if (el.querySelector('.it.respira')) window.__arr.respira = true;
     }
     if (el) {
-      const f = el.querySelector('.frase')?.textContent;
+      const f = el.querySelector('.frase.ativa')?.textContent;
       if (f && window.__arr.frases.at(-1) !== f) window.__arr.frases.push(f);
     }
     if (!el && document.body && window.__arr.fora == null && window.__arr.visto) window.__arr.fora = performance.now();

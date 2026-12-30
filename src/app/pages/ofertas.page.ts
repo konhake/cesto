@@ -1,5 +1,5 @@
 import { UpdateBannerComponent } from '../ui/update-banner.component';
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { IonButton, IonChip, IonContent, IonHeader, IonIcon, IonSearchbar, IonTitle, IonToolbar } from '@ionic/angular';
 import type { ProductGroup } from '../../../shared/product-grouping';
@@ -102,7 +102,7 @@ const PER_SECTION = 8;
             </section>
           }
 
-          @for (s of sections; track s.id) {
+          @for (s of sections.slice(0, shown()); track s.id) {
             @let list = offers.bySection().get(s.id) ?? [];
             <section [attr.aria-labelledby]="'sec-' + s.id">
               <div class="sec-head">
@@ -162,6 +162,12 @@ export class OfertasPage {
   protected readonly query = signal('');
   /** Cascata só na 1.ª vez que os cartões aparecem; depois a classe sai (nunca re-anima). */
   protected readonly intro = signal(true);
+  /**
+   * Quantas secções estão desenhadas. No arranque só a 1.ª (com as "Melhores poupanças" é o que cabe no ecrã):
+   * desenhar as 12 de uma vez (~100 cartões) bloqueava a thread principal 2–3 s num Android médio e a pintura
+   * da app à saída do loading perdia frames. As restantes entram uma a uma depois de o loading sair.
+   */
+  protected readonly shown = signal(1);
   protected readonly found = computed(() => {
     const ids = new Set(this.offers.storeIds());
     return searchOffers(this.query(), this.compare.validOffers().filter((o) => ids.has(o.storeId)), 200);
@@ -172,6 +178,23 @@ export class OfertasPage {
     effect(() => {
       if (this.data.state() === 'ready' && this.intro()) setTimeout(() => this.intro.set(false), 900);
     });
+    this.revealSections();
+  }
+
+  /** Desenha as secções que faltam, uma por tarefa, a seguir a cada frame pintado (o scroll nunca encrava). */
+  private revealSections(): void {
+    const w = window as Window & { cestoArranqueFora?: boolean };
+    let alive = true;
+    inject(DestroyRef).onDestroy(() => (alive = false));
+    const next = () => {
+      if (!alive || this.shown() >= this.sections.length) return;
+      this.shown.update((n) => n + 1);
+      // deixa o Angular desenhar esta secção e o browser pintar, e só depois a seguinte
+      requestAnimationFrame(() => setTimeout(next, 0));
+    };
+    const start = () => setTimeout(next, 0);
+    if (w.cestoArranqueFora || !document.getElementById('arranque')) start();
+    else window.addEventListener('cesto-arranque-fora', start, { once: true });
   }
 
   protected goCart(): void {

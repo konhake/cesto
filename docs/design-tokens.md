@@ -81,6 +81,22 @@ Todos os selects usam a classe `cesto-select` (em `src/styles.scss`) com `toggle
 ## Loading e esperas
 
 - Arranque (`src/index.html` + `public/arranque.js`; o tema e o registo de erros estão em `public/arranque-tema.js`): cesto que enche. A app chama `window.cestoProgresso(0..1)` e, no fim, `window.cestoPronto()`. Cai um item por cada passo (180 ms entre eles; 110 ms no fim). Fica visível pelo menos 900 ms. Depois de o Angular arrancar, espera no máximo 3 s. Se aos 8 s o Angular não tiver arrancado, mostra o ecrã de falha.
+- Desempenho do arranque (medido num Galaxy S8; ver `e2e/loading-ref.mjs`). As regras:
+  - Camadas em HTML: `.fundo`, `.cena` (abana), `svg.tras`, 5 × `.it > .ib > svg` (cai / respira) e `svg.frente`. Só se animam `transform` e `opacity` nos wrappers HTML, nunca nós dentro de um SVG. Assim tudo corre no compositor.
+  - Frases empilhadas (`.frase.f1/f2/f3`) com animações CSS de `opacity`. O JS só muda `ativa` e `aria-hidden`, para os leitores de ecrã.
+  - O calendário de `arranque.js` vai por eventos, com `setTimeout`, numa grelha de 30 ms. Não há `setInterval`.
+  - `html.a-carregar` esconde a `app-root` (`visibility: hidden`) enquanto o loading a tapa. Sem isto, o Chrome refaz as camadas da página por baixo em cada frame.
+  - Saída:
+    1. Espera que o cesto pare (última queda + 740 ms).
+    2. Mostra a app por baixo (no S8, a primeira rasterização chega a 1 s de GPU).
+    3. Começa o fade quando houver 5 frames seguidos a tempo (no máximo 2 s).
+    4. Remove o loading no `transitionend`.
+  - O failsafe dos 8 s sai logo, sem esperas.
+  - Do lado da app:
+    - `cleanOffers` prepara chaves e nomes (`warmOffer`) em fatias de ~12 ms.
+    - As Ofertas desenham uma secção e as outras depois de `cesto-arranque-fora`.
+    - O pré-carregamento das páginas (`core/preload.ts`) só começa depois de o loading sair, uma página de cada vez.
+  - Qualquer mudança visual ao loading: correr `node e2e/loading-ref.mjs comparar`, com limite de 0,5 % de píxeis. Para aceitar um desenho novo, usar `gravar`.
 - Splash nativo: o cesto vazio, à mesma escala. `res/drawable/cesto_splash_icon.xml` para Android 12+; os `splash.png` gera-os `node scripts/splash.mjs`. As cores estão em `values*/cesto_splash.xml`.
 - Esperas curtas em botões: `<app-mini-cesto slot="start" />` (usa `currentColor`).
 - Listas a carregar: skeletons (`.skeleton`, `.sk-*`).

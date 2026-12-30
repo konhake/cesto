@@ -2,6 +2,9 @@
 // sem hashes. 1) tema claro/escuro sem "flash"; 2) regista os primeiros erros (sem dados pessoais)
 // para o ecrã "Algo correu mal ao abrir a app" (arranque.js).
 (function () {
+  // enquanto o loading tapa o ecrã (fundo opaco), a app não é pintada: sem isto o Chrome repinta e
+  // recalcula as camadas da página inteira por baixo a cada frame da animação (o arranque.js tira a classe)
+  document.documentElement.classList.add('a-carregar');
   try {
     var t = JSON.parse(localStorage.getItem('cesto.definicoes.v1') || '{}').theme;
     var dark = t === 'escuro' || (t !== 'claro' && matchMedia('(prefers-color-scheme: dark)').matches);

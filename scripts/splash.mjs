@@ -7,7 +7,9 @@ import { join } from 'node:path';
 
 const RES = join(import.meta.dirname, '..', 'android', 'app', 'src', 'main', 'res');
 const html = await readFile(join(import.meta.dirname, '..', 'src', 'index.html'), 'utf8');
-const svg = html.match(/<svg viewBox="0 0 240 232">[\s\S]*?<\/svg>/)[0].replace(/\s*<g class="it">.*<\/g><\/g>/g, '');
+// o cesto vazio = svg.tras (asa + parede de trás) + svg.frente (corpo, ripas, bordo), sem os itens
+const parte = (cls) => html.match(new RegExp(`<svg class="${cls}" viewBox="0 0 240 232">([\\s\\S]*?)<\\/svg>`))[1];
+const svg = `<svg viewBox="0 0 240 232">${parte('tras')}${parte('frente')}</svg>`;
 const css = html.match(/\.k-corpo[\s\S]*?k-ripa \{[^}]*\}\s*\n[^\n]*\n[^\n]*\n/)[0];
 const DENS = { mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 };
 

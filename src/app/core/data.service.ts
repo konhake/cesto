@@ -1,4 +1,5 @@
 import { safeUrl } from '../../../shared/security';
+import { warmOffer } from '../../../shared/product-grouping';
 import { Injectable, computed, signal } from '@angular/core';
 import type { DataIndex, Offer, StoreIndexEntry } from '../../../shared/offer';
 import { REMOTE_DATA_URL, fetchSnapshot, isNativeApp, readSnapshot, saveSnapshot, type Snapshot } from './data-source';
@@ -36,8 +37,10 @@ export class DataService {
     const cache: RequestCache = force ? 'reload' : 'no-cache';
     try {
       const snap = isNativeApp() ? await this.loadNative(cache) : await fetchSnapshot('data/', cache, 'online');
+      // limpa e prepara as ofertas aos bocados (cada um < ~12 ms): o loading continua a animar no Android
+      const offers = await cleanOffers(snap.offers);
       this.index.set(snap.index);
-      this.offersByStore.set(cleanOffers(snap.offers));
+      this.offersByStore.set(offers);
       this.failedStores.set(snap.failed);
       this.source.set(snap.source);
       this.state.set('ready');
@@ -72,14 +75,36 @@ export class DataService {
   }
 }
 
-/** Imagens e links das ofertas: só https (o resto é ignorado em vez de chegar a um <img> ou <a>). */
-function cleanOffers(byStore: Record<string, Offer[]>): Record<string, Offer[]> {
+/** Cede a vez ao resto da página (timers, animação, toques). MessageChannel: não é atrasado como o setTimeout em segundo plano. */
+function yieldToPage(): Promise<void> {
+  return new Promise((resolve) => {
+    const ch = new MessageChannel();
+    ch.port1.onmessage = () => (ch.port1.close(), resolve());
+    ch.port2.postMessage(0);
+  });
+}
+
+/**
+ * Imagens e links das ofertas: só https (o resto é ignorado em vez de chegar a um <img> ou <a>).
+ * Também deixa em cache a chave e o nome de cada oferta (warmOffer). Trabalha em fatias de ~12 ms.
+ */
+async function cleanOffers(byStore: Record<string, Offer[]>): Promise<Record<string, Offer[]>> {
   const out: Record<string, Offer[]> = {};
+  let since = performance.now();
   for (const [k, list] of Object.entries(byStore)) {
-    out[k] = list.map((o) => {
+    const clean: Offer[] = new Array(list.length);
+    for (let i = 0; i < list.length; i++) {
+      const o = list[i]!;
       const img = o.imageUrl ? safeUrl(o.imageUrl) : null;
-      return img === (o.imageUrl ?? null) ? o : { ...o, imageUrl: img };
-    });
+      const c = img === (o.imageUrl ?? null) ? o : { ...o, imageUrl: img };
+      warmOffer(c);
+      clean[i] = c;
+      if (performance.now() - since > 12) {
+        await yieldToPage();
+        since = performance.now();
+      }
+    }
+    out[k] = clean;
   }
   return out;
 }

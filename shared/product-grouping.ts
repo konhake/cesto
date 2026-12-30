@@ -162,7 +162,23 @@ function discountOf(o: Offer): number {
 }
 
 /** Nome para mostrar: o da variante mais barata, sem a marca e sem o tamanho. */
+const labelCache = new WeakMap<Offer, string>();
 export function simpleLabel(o: Offer): string {
+  let s = labelCache.get(o);
+  if (s === undefined) labelCache.set(o, (s = computeLabel(o)));
+  return s;
+}
+
+/**
+ * Prepara (em cache) a chave e o nome de cada oferta: o mesmo resultado, só que calculado antes,
+ * aos bocados, em vez de tudo de uma vez no primeiro desenho das Ofertas.
+ */
+export function warmOffer(o: Offer): void {
+  groupKey(o);
+  simpleLabel(o);
+}
+
+function computeLabel(o: Offer): string {
   let s = o.name;
   const brand = brandWords(o);
   if (o.brand && brand.size) s = s.replace(new RegExp(`\\s*${o.brand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*`, 'i'), ' ');

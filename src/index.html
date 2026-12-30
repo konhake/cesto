@@ -18,29 +18,52 @@
     <script src="arranque-tema.js"></script>
     <style>
       /* Ecrã de loading: um cesto que enche com o progresso real. Só transform e opacity (nada de efeitos de GPU pesados).
-         Camadas: fundo do cesto (asa + parede de trás), itens, frente do cesto (corpo + bordo). */
+         Tudo o que anima é um elemento HTML (o compositor anima-o sem a thread principal); os SVG são estáticos.
+         Camadas: .fundo (gradiente, nunca repinta) · .cena (o cesto, que abana) com svg.tras (asa + parede de trás),
+         5 × .it > .ib > svg (itens: .it cai, .ib respira) e svg.frente (corpo, ripas, bordo).
+         Medidas: o SVG original (viewBox 240×232) desenhado a 158 px → 0,65833 px por unidade (−130 → −85,583 px). */
       html, body { background: #eef1ed; }
+      /* a app fica por baixo, calculada mas não pintada, até o loading começar a sair (arranque.js) */
+      html.a-carregar app-root { visibility: hidden; }
       html.ion-palette-dark, html.ion-palette-dark body { background: #0e1311; }
       .arranque { position: fixed; inset: 0; z-index: 100000; display: flex; align-items: center; justify-content: center;
         color: #1f2421; font: 500 16px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        transition: opacity 350ms ease-out, transform 350ms ease-out; }
+      .arranque .fundo { position: absolute; inset: 0;
         background:
           radial-gradient(120% 60% at 0% 0%, rgba(150, 212, 186, 0.55), transparent 60%),
           radial-gradient(90% 55% at 100% 35%, rgba(168, 190, 214, 0.45), transparent 60%),
-          radial-gradient(100% 50% at 40% 100%, rgba(236, 226, 200, 0.6), transparent 65%), #eef1ed;
-        transition: opacity 350ms ease-out, transform 350ms ease-out; }
-      html.ion-palette-dark .arranque { color: #e7ece9;
+          radial-gradient(100% 50% at 40% 100%, rgba(236, 226, 200, 0.6), transparent 65%), #eef1ed; }
+      html.ion-palette-dark .arranque { color: #e7ece9; }
+      html.ion-palette-dark .arranque .fundo {
         background:
           radial-gradient(120% 60% at 0% 0%, rgba(38, 96, 74, 0.5), transparent 60%),
           radial-gradient(90% 55% at 100% 35%, rgba(40, 62, 90, 0.45), transparent 60%),
           radial-gradient(100% 50% at 40% 100%, rgba(52, 46, 30, 0.45), transparent 65%), #0e1311; }
       .arranque.sair { opacity: 0; transform: scale(1.02); pointer-events: none; }
       /* o cesto fica no centro do ecrã (como o ícone do splash nativo); o texto vai por baixo */
-      .arranque .cena { width: 158px; height: 153px; transform-origin: 50% 96%; }
+      .arranque .cena { position: relative; width: 158px; height: 153px; transform-origin: 50% 96%; }
       .arranque svg { width: 100%; height: 100%; display: block; overflow: visible; }
+      .arranque .cena > svg { position: absolute; inset: 0; }
+      .arranque .it { position: absolute; }
+      .arranque .ib { width: 100%; height: 100%; transform-origin: 50% 100%; }
+      .arranque .i1 { left: 43.450px; top: 22.805px; width: 32.117px; height: 57.646px; }
+      .arranque .i2 { left: 92.167px; top: 31.075px; width: 15.800px; height: 51.350px; }
+      .arranque .i3 { left: 24.358px; top: 51.483px; width: 32.917px; height: 28.308px; }
+      .arranque .i4 { left: 63.858px; top: 51.483px; width: 23.700px; height: 28.308px; }
+      .arranque .i5 { left: 110.600px; top: 58.396px; width: 21.067px; height: 21.396px; }
       .arranque .textos { position: absolute; left: 0; right: 0; top: calc(50% + 96px); text-align: center; }
       .arranque .nome { font-size: 1.6rem; font-weight: 700; letter-spacing: 0.01em; }
-      .arranque .frase { margin: 6px 0 0; min-height: 1.4em; font-size: 0.95rem; color: #4f5954; transition: opacity 300ms ease-out; }
-      html.ion-palette-dark .arranque .frase { color: #b3beb8; }
+      /* frases empilhadas: só muda a opacidade, com animações CSS em tempos fixos (1,5 s sai, 0,3 s depois
+         entra a seguinte), sem trocar texto nem recalcular layout e sem depender da thread principal */
+      .arranque .frases { position: relative; margin: 6px 0 0; min-height: 1.4em; font-size: 0.95rem; color: #4f5954; }
+      .arranque .frase { position: absolute; top: 0; left: 0; right: 0; opacity: 0; }
+      .arranque .f1 { opacity: 1; animation: arr-f-sai 300ms ease-out 1500ms forwards; }
+      .arranque .f2 { animation: arr-f-entra 300ms ease-out 1800ms forwards, arr-f-sai 300ms ease-out 3000ms forwards; }
+      .arranque .f3 { animation: arr-f-entra 300ms ease-out 3300ms forwards; }
+      @keyframes arr-f-entra { from { opacity: 0; } to { opacity: 1; } }
+      @keyframes arr-f-sai { from { opacity: 1; } to { opacity: 0; } }
+      html.ion-palette-dark .arranque .frases { color: #b3beb8; }
       .k-corpo { fill: #2f6f57; } .k-bordo { fill: #3b7d64; } .k-tras { fill: #1f4d3c; }
       .k-asa { fill: none; stroke: #2f6f57; stroke-width: 14; stroke-linecap: round; }
       .k-ripa { fill: none; stroke: #699786; stroke-width: 9; stroke-linecap: round; }
@@ -49,15 +72,14 @@
       /* itens: escondidos até caírem; caem um a um, com um pequeno ressalto */
       .arranque .it { opacity: 0; }
       .arranque .it.caiu { opacity: 1; animation: arr-cair 520ms both; }
-      .arranque .it > g { transform-box: fill-box; transform-origin: 50% 100%; }
-      .arranque .it.respira > g { animation: arr-respira 1.3s ease-in-out infinite alternate; }
+      .arranque .it.respira > .ib { animation: arr-respira 1.3s ease-in-out infinite alternate; }
       .arranque .cena.abana-a { animation: arr-abana-a 420ms ease-out; }
       .arranque .cena.abana-b { animation: arr-abana-b 420ms ease-out; }
       @keyframes arr-cair {
-        0% { opacity: 0; transform: translateY(-130px); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
+        0% { opacity: 0; transform: translateY(-85.583px); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
         14% { opacity: 1; }
         62% { transform: translateY(0); animation-timing-function: ease-out; }
-        78% { transform: translateY(-9px); animation-timing-function: ease-in; }
+        78% { transform: translateY(-5.925px); animation-timing-function: ease-in; }
         92% { transform: translateY(0); }
         100% { opacity: 1; transform: translateY(0); }
       }
@@ -86,7 +108,7 @@
       /* menos movimento: o cesto já cheio, só aparece e desaparece */
       @media (prefers-reduced-motion: reduce) {
         .arranque .it, .arranque .it.caiu { opacity: 1; animation: none; }
-        .arranque .it.respira > g, .arranque .cena.abana-a, .arranque .cena.abana-b { animation: none; }
+        .arranque .it.respira > .ib, .arranque .cena.abana-a, .arranque .cena.abana-b { animation: none; }
         .arranque .cena { animation: arr-aparece 400ms ease-out both; }
         .arranque.sair { transform: none; }
       }
@@ -94,24 +116,20 @@
   </head>
   <body>
     <div id="arranque" class="arranque" role="status" aria-live="polite" aria-busy="true">
+      <div class="fundo"></div>
       <div class="cena" aria-hidden="true">
-        <svg viewBox="0 0 240 232">
-          <path class="k-asa" d="M60 118 C60 53 180 53 180 118"/>
-          <path class="k-tras" d="M34 113 Q120 92 206 113 V124 H34 Z"/>
-          <g class="it"><g><path d="M66 112 L94 42 Q99 31 109 36 Q118 41 113 52 L86 122 Z" fill="#d9a55b"/><path d="M93 56 l11 5 M87 72 l11 5 M81 88 l11 5" stroke="#b47e3a" stroke-width="3.5" stroke-linecap="round"/></g></g>
-          <g class="it"><g><path d="M140 62 L152 47 L164 62 Z" fill="#d7dfe4"/><rect x="140" y="61" width="24" height="64" rx="3" fill="#f5f7f8"/><rect x="140" y="78" width="24" height="17" fill="#4a7fc1"/></g></g>
-          <g class="it"><g><circle cx="52" cy="104" r="15" fill="#4f9d4a"/><circle cx="66" cy="92" r="14" fill="#5aa64a"/><circle cx="74" cy="108" r="13" fill="#47903f"/></g></g>
-          <g class="it"><g><circle cx="114" cy="104" r="17" fill="#d64a3b"/><path d="M114 88 q2 -8 7 -10" stroke="#6b4a2b" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M118 86 q9 -8 15 -2 q-8 7 -15 2z" fill="#5aa64a"/></g></g>
-          <g class="it"><g><circle cx="184" cy="105" r="16" fill="#f2a23a"/><circle cx="184" cy="91" r="2.5" fill="#6b8f3a"/></g></g>
-          <path class="k-corpo" d="M44 134 H196 L181 212 Q178 224 166 224 H74 Q62 224 59 212 Z"/>
-          <path class="k-ripa" d="M89 154 L95 207 M120 154 V207 M151 154 L145 207"/>
-          <rect class="k-bordo" x="27" y="110" width="186" height="26" rx="13"/>
-        </svg>
+        <svg class="tras" viewBox="0 0 240 232"><path class="k-asa" d="M60 118 C60 53 180 53 180 118"/><path class="k-tras" d="M34 113 Q120 92 206 113 V124 H34 Z"/></svg>
+        <div class="it i1"><div class="ib"><svg viewBox="66 34.438 48.786 87.563"><path d="M66 112 L94 42 Q99 31 109 36 Q118 41 113 52 L86 122 Z" fill="#d9a55b"/><path d="M93 56 l11 5 M87 72 l11 5 M81 88 l11 5" stroke="#b47e3a" stroke-width="3.5" stroke-linecap="round"/></svg></div></div>
+        <div class="it i2"><div class="ib"><svg viewBox="140 47 24 78"><path d="M140 62 L152 47 L164 62 Z" fill="#d7dfe4"/><rect x="140" y="61" width="24" height="64" rx="3" fill="#f5f7f8"/><rect x="140" y="78" width="24" height="17" fill="#4a7fc1"/></svg></div></div>
+        <div class="it i3"><div class="ib"><svg viewBox="37 78 50 43"><circle cx="52" cy="104" r="15" fill="#4f9d4a"/><circle cx="66" cy="92" r="14" fill="#5aa64a"/><circle cx="74" cy="108" r="13" fill="#47903f"/></svg></div></div>
+        <div class="it i4"><div class="ib"><svg viewBox="97 78 36 43"><circle cx="114" cy="104" r="17" fill="#d64a3b"/><path d="M114 88 q2 -8 7 -10" stroke="#6b4a2b" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M118 86 q9 -8 15 -2 q-8 7 -15 2z" fill="#5aa64a"/></svg></div></div>
+        <div class="it i5"><div class="ib"><svg viewBox="168 88.5 32 32.5"><circle cx="184" cy="105" r="16" fill="#f2a23a"/><circle cx="184" cy="91" r="2.5" fill="#6b8f3a"/></svg></div></div>
+        <svg class="frente" viewBox="0 0 240 232"><path class="k-corpo" d="M44 134 H196 L181 212 Q178 224 166 224 H74 Q62 224 59 212 Z"/><path class="k-ripa" d="M89 154 L95 207 M120 154 V207 M151 154 L145 207"/><rect class="k-bordo" x="27" y="110" width="186" height="26" rx="13"/></svg>
       </div>
       <div class="textos">
         <div class="nome">Cesto</div>
-        <p class="frase">A preparar as ofertas…</p>
-        <noscript><style>.arranque .it { opacity: 1; } .arranque .frase { display: none; }</style><p>O Cesto precisa de JavaScript.</p></noscript>
+        <p class="frases"><span class="frase f1 ativa">A preparar as ofertas…</span><span class="frase f2" aria-hidden="true">A comparar preços…</span><span class="frase f3" aria-hidden="true">Quase pronto</span></p>
+        <noscript><style>.arranque .it { opacity: 1; } .arranque .frases { display: none; }</style><p>O Cesto precisa de JavaScript.</p></noscript>
       </div>
     </div>
     <app-root></app-root>

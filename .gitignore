@@ -23,6 +23,7 @@ firestore-debug.log
 ui-debug.log
 /dist-e2e
 /dist-e2e-local
+/dist-prof
 
 # Segredos e chaves (nunca no repositório)
 .env*
