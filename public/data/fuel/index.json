@@ -1,31 +1,31 @@
 {
-  "generatedAt": "2026-12-31T15:07:00.794Z",
-  "lastAttemptAt": "2026-12-31T15:07:00.794Z",
+  "generatedAt": "2026-12-31T19:05:36.401Z",
+  "lastAttemptAt": "2026-12-31T19:05:36.401Z",
   "lastError": null,
   "source": {
     "name": "DGEG — Preços dos Combustíveis Online",
     "url": "https://precoscombustiveis.dgeg.gov.pt"
   },
   "file": "stations.json",
-  "stationCount": 3025,
+  "stationCount": 3042,
   "fuelCounts": {
-    "gasoleo_simples": 2802,
-    "gasoleo_aditivado": 2830,
-    "gasolina_95_simples": 2967,
-    "gasolina_95_aditivada": 1415,
-    "gasolina_98_simples": 491,
-    "gasolina_98_aditivada": 1125,
-    "gpl": 416,
+    "gasoleo_simples": 2819,
+    "gasoleo_aditivado": 2847,
+    "gasolina_95_simples": 2983,
+    "gasolina_95_aditivada": 1421,
+    "gasolina_98_simples": 492,
+    "gasolina_98_aditivada": 1132,
+    "gpl": 417,
     "gnc": 5
   },
   "brandCounts": {
-    "galp": 621,
-    "bp": 465,
+    "galp": 626,
+    "bp": 467,
     "repsol": 464,
     "prio": 239,
     "cepsa": 220,
     "intermarche": 203,
-    "sem-marca": 186,
+    "sem-marca": 194,
     "alves-bandeira": 155,
     "freitas": 54,
     "shell": 45,
@@ -60,6 +60,7 @@
     "flua": 3,
     "bombagas": 2,
     "esso": 2,
+    "pronto": 2,
     "creixoauto": 2,
     "redil": 2,
     "ilidio-mota": 2,
@@ -388,7 +389,8 @@
         "Ponte da Barca",
         "Ponte de Lima",
         "Valença",
-        "Viana do Castelo"
+        "Viana do Castelo",
+        "Vila Nova de Cerveira"
       ]
     },
     {
